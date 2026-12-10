@@ -419,17 +419,31 @@ function bindTables(){
 }
 
 /* ---------- BOQ ---------- */
-function itemTotal(it){ return n(it.qty)*n(it.price); }
+const toP = v => Math.round(n(v)*100);            // money -> whole piastres
+const fromP = p => Math.round(p)/100;              // piastres -> pounds
+const pOf = (qty, price) => {                      // line amount in whole piastres
+  const raw = n(qty) * n(price);
+  return Math.round(raw*100 + (raw >= 0 ? 1e-7 : -1e-7));
+};
+function splitP(p){                                // piastres -> [pounds, "00".."99"], carry inside
+  p = Math.round(p);
+  const sign = p < 0 ? "-" : "", a = Math.abs(p);
+  return [sign + Math.floor(a/100).toLocaleString("en-US"), String(a%100).padStart(2,"0")];
+}
+function itemTotal(it){ return fromP(pOf(it.qty, it.price)); }
 function boqTotals(){
-  let sub = 0;
-  S.boq.forEach(s=>s.items.forEach(it=>{ sub += itemTotal(it); }));
+  let subP = 0;
+  S.boq.forEach(s=>s.items.forEach(it=>{ subP += pOf(it.qty, it.price); }));
   const dPct = n(S.settings.discount), aPct = n(S.settings.admin), vPct = n(S.settings.tax);
-  const discount = sub * dPct/100;
-  const afterDiscount = sub - discount;
-  const admin = afterDiscount * aPct/100;
-  const base = afterDiscount + admin;
-  const vat = base * vPct/100;
-  return {sub, dPct, discount, afterDiscount, aPct, admin, base, vPct, vat, grand: base+vat};
+  const discP  = Math.round(subP*dPct/100);
+  const afterP = subP - discP;
+  const adminP = Math.round(afterP*aPct/100);
+  const baseP  = afterP + adminP;
+  const vatP   = Math.round(baseP*vPct/100);
+  const grandP = baseP + vatP;
+  return {subP, sub:fromP(subP), dPct, discountP:discP, discount:fromP(discP),
+    afterP, afterDiscount:fromP(afterP), aPct, adminP, admin:fromP(adminP),
+    baseP, base:fromP(baseP), vPct, vatP, vat:fromP(vatP), grandP, grand:fromP(grandP)};
 }
 
 /* ---------- Arabic wording helpers ---------- */
@@ -464,13 +478,14 @@ function arInt(num){
   if(rest) out.push(three(rest));
   return out.join(" و");
 }
-function tafqeet(v){
-  const total = Math.round(Math.abs(n(v))*100);
+function tafqeetP(p){
+  const total = Math.abs(Math.round(p));
   const pounds = Math.floor(total/100), piasters = total%100;
   let txt = "فقط وقدره " + arInt(pounds) + " جنيهًا مصريًا";
   if(piasters) txt += " و" + arInt(piasters) + " قرشًا";
   return txt + " لا غير";
 }
+function tafqeet(v){ return tafqeetP(Math.round(n(v)*100)); }
 function unitPhrase(u){
   return ({"م3":"بالمتر المكعب","م2":"بالمتر المسطح","م.ط":"بالمتر الطولي","طن":"بالطن",
     "كجم":"بالكيلوجرام","عدد":"بالعدد","مقطوعية":"مقطوعية","ج.م":"بالجنيه المصري"})[u] || "";
@@ -507,7 +522,7 @@ function renderBoq(){
   $("boqSub").textContent = f2(t.sub); $("boqDisc").textContent = f2(t.discount);
   $("boqNet").textContent = f2(t.afterDiscount); $("boqAdmin").textContent = f2(t.admin);
   $("boqTax").textContent = f2(t.vat); $("boqGrand").textContent = f2(t.grand);
-  $("boqWords").textContent = t.grand ? tafqeet(t.grand) : "";
+  $("boqWords").textContent = t.grandP ? tafqeetP(t.grandP) : "";
 }
 function bindBoq(){
   document.addEventListener("input", e=>{
@@ -634,41 +649,46 @@ function buildPrint(){
 
   const priceCells = (it) => {
     if(!prices) return "";
-    const tot = itemTotal(it);
+    const pP = toP(it.price), tP = pOf(it.qty, it.price);
     if(cents){
-      const pj = Math.floor(n(it.price)), pq = Math.round((n(it.price)-pj)*100);
-      const tj = Math.floor(tot), tq = Math.round((tot-tj)*100);
-      return `<td>${f0(pj)}</td><td>${String(pq).padStart(2,"0")}</td><td>${f0(tj)}</td><td>${String(tq).padStart(2,"0")}</td>`;
+      const [pj,pq] = splitP(pP), [tj,tq] = splitP(tP);
+      return `<td>${pj}</td><td>${pq}</td><td>${tj}</td><td>${tq}</td>`;
     }
-    return `<td>${f2(it.price)}</td><td>${f2(tot)}</td>`;
+    return `<td>${f2(fromP(pP))}</td><td>${f2(fromP(tP))}</td>`;
   };
 
   const span = prices ? (cents?8:6) : 4;
   const boqRows = S.boq.map((sec,si)=>{
-    const secTotal = sec.items.reduce((a,it)=>a+itemTotal(it),0);
+    const secTotalP = sec.items.reduce((a,it)=>a+pOf(it.qty,it.price),0);
     return `<tr class="psec"><td colspan="${span}">الباب ${si+1}: ${esc(sec.name)}</td></tr>`
       + (sec.items.length ? sec.items.map((it,ii)=>{
           const desc = (unitPhrase(it.unit)?unitPhrase(it.unit)+" ":"") + (it.desc||"")
             + (incl && it.desc ? " — شامل مما جميعه" : "");
           return `<tr><td>${si+1}.${ii+1}</td><td class="desc">${esc(desc)}</td><td>${esc(it.unit)}</td><td>${f2(it.qty)}</td>${priceCells(it)}</tr>`;
         }).join("") : `<tr><td></td><td colspan="${span-1}" class="small">لا بنود في هذا الباب.</td></tr>`)
-      + (prices ? `<tr class="ptot"><td colspan="4">إجمالي الباب ${si+1}</td><td colspan="${cents?4:2}">${f2(secTotal)}</td></tr>` : "");
+      + (prices ? (cents
+          ? `<tr class="ptot"><td colspan="4">إجمالي الباب ${si+1}</td><td colspan="2"></td><td>${splitP(secTotalP)[0]}</td><td>${splitP(secTotalP)[1]}</td></tr>`
+          : `<tr class="ptot"><td colspan="4">إجمالي الباب ${si+1}</td><td colspan="2">${f2(fromP(secTotalP))}</td></tr>`) : "");
   }).join("");
 
-  const totRow = (label,val,strong) => `<tr${strong?' class="ptot"':''}><td colspan="2">${label}</td><td colspan="2">${f2(val)}</td></tr>`;
-  const totalsBlock = prices ? `
-    <table class="ptotals">
-      <tbody>
-        ${totRow("إجمالي الأعمال", bt.sub)}
-        ${bt.dPct ? totRow(`الخصم (${f2(bt.dPct)}%)`, -bt.discount) : ""}
-        ${bt.dPct ? totRow("الصافي بعد الخصم", bt.afterDiscount) : ""}
-        ${bt.aPct ? totRow(`المصاريف الإدارية / الإضافات (${f2(bt.aPct)}%)`, bt.admin) : ""}
-        ${(bt.dPct||bt.aPct) ? totRow("الإجمالي", bt.base, true) : ""}
-        ${bt.vPct ? totRow(`ضريبة القيمة المضافة (${f2(bt.vPct)}%)`, bt.vat) : ""}
-        ${totRow("الإجمالي النهائي", bt.grand, true)}
-      </tbody>
-    </table>
-    <p class="words">${bt.grand ? esc(tafqeet(bt.grand)) : "— لم تُدخل الفئات بعد —"}</p>` : "";
+  const totRows = [
+    ["إجمالي الأعمال", bt.subP, false],
+    ...(bt.dPct ? [[`الخصم (${f2(bt.dPct)}%)`, -bt.discountP, false], ["الصافي بعد الخصم", bt.afterP, false]] : []),
+    ...(bt.aPct ? [[`المصاريف الإدارية / الإضافات (${f2(bt.aPct)}%)`, bt.adminP, false]] : []),
+    ...((bt.dPct||bt.aPct) ? [["الإجمالي", bt.baseP, true]] : []),
+    ...(bt.vPct ? [[`ضريبة القيمة المضافة (${f2(bt.vPct)}%)`, bt.vatP, false]] : []),
+    ["الإجمالي النهائي", bt.grandP, true]
+  ];
+  const totalsBlock = prices ? (
+    (cents
+      ? `<table class="ptotals"><thead><tr><th>البيان</th><th style="width:20%">جنيه</th><th style="width:14%">قرش</th></tr></thead><tbody>
+          ${totRows.map(([l,p,st])=>{ const [a,b]=splitP(p); return `<tr${st?' class="ptot"':''}><td>${l}</td><td>${a}</td><td>${b}</td></tr>`; }).join("")}
+        </tbody></table>`
+      : `<table class="ptotals"><tbody>
+          ${totRows.map(([l,p,st])=>`<tr${st?' class="ptot"':''}><td>${l}</td><td style="width:30%">${f2(fromP(p))}</td></tr>`).join("")}
+        </tbody></table>`)
+    + `<p class="words">${bt.grandP ? esc(tafqeetP(bt.grandP)) : "— لم تُدخل الفئات بعد —"}</p>`
+  ) : "";
 
   const boqSheet = `<div class="sheet">
     ${head("جدول الكميات والفئات")}
