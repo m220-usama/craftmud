@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Craft MUD | حصر كميات ومقايسة</title>
+<style>
+:root{
+  --ink:#1b2733; --muted:#5b6b7c; --line:#d7dee6; --bg:#f4f6f9; --card:#fff;
+  --brand:#0f6b63; --brand2:#e6f2f0; --warn:#8a4b00; --warnbg:#fff4e0;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:"Segoe UI","Tahoma",Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.7}
+header.top{background:var(--card);border-bottom:1px solid var(--line);padding:10px 18px;display:flex;gap:14px;align-items:center;position:sticky;top:0;z-index:5}
+header.top h1{font-size:19px;margin:0;font-weight:700}
+header.top .sub{color:var(--muted);font-size:12.5px}
+header.top .spacer{flex:1}
+button{font-family:inherit;font-size:14px;padding:7px 13px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;cursor:pointer}
+button:hover{border-color:var(--brand)}
+button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+button.ghost{background:transparent}
+nav.tabs{display:flex;gap:6px;padding:8px 18px;background:var(--card);border-bottom:1px solid var(--line);flex-wrap:wrap;position:sticky;top:56px;z-index:4}
+nav.tabs button{border-radius:20px;padding:6px 15px;border:1px solid transparent;background:transparent;color:var(--muted)}
+nav.tabs button.on{background:var(--brand2);color:var(--brand);border-color:#cfe4e1;font-weight:600}
+main{padding:16px 18px 60px;max-width:1180px;margin:0 auto}
+section.pane{display:none}
+section.pane.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+.card h2{font-size:16px;margin:0 0 10px}
+.card h3{font-size:14px;margin:14px 0 6px;color:var(--muted);font-weight:600}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--muted)}
+input,select,textarea{font-family:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid #bfe0dc;border-color:var(--brand)}
+table{width:100%;border-collapse:collapse;font-size:13.5px;background:#fff}
+th,td{border:1px solid var(--line);padding:5px 7px;text-align:right;vertical-align:middle}
+th{background:#eef2f6;font-weight:600;font-size:12.5px;color:#33465a}
+td input,td select{padding:4px 6px;font-size:13px;border-radius:5px}
+td.num{font-variant-numeric:tabular-nums}
+tfoot td{background:#f7f9fb;font-weight:600}
+.row-del{border:none;background:transparent;color:#a33;cursor:pointer;font-size:15px;padding:0 4px}
+.hint{color:var(--muted);font-size:12.5px;margin:6px 0 0}
+.note{background:var(--warnbg);border:1px solid #f0dcb4;color:var(--warn);padding:8px 11px;border-radius:9px;font-size:12.5px;margin:8px 0}
+.totbar{display:flex;gap:16px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:10px;font-size:14px}
+.totbar b{font-size:16px}
+.pill{display:inline-block;background:var(--brand2);color:var(--brand);border-radius:20px;padding:2px 10px;font-size:12px}
+/* print */
+#printArea{display:none}
+@media print{
+  body{background:#fff;font-size:11pt}
+  header.top,nav.tabs,main{display:none !important}
+  #printArea{display:block !important}
+  @page{size:A4;margin:14mm 12mm}
+  .sheet{page-break-after:always}
+  .sheet:last-child{page-break-after:auto}
+  table{font-size:9pt}
+  th,td{border:1px solid #666;padding:2px 4px}
+  th{background:#eee !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .p-cover{text-align:center;padding-top:40mm}
+  .p-cover h1{font-size:26pt;margin:0 0 6mm}
+  .p-cover h2{font-size:15pt;font-weight:600;margin:0 0 18mm}
+  .p-cover table{width:70%;margin:0 auto;font-size:11pt}
+  .p-cover td{border:1px solid #666;padding:6px 8px;text-align:right}
+  .sign{display:flex;gap:6mm;margin-top:8mm;page-break-inside:avoid}
+  .sign div{flex:1;border:1px solid #666;height:16mm;padding:3px;font-size:9.5pt;text-align:center}
+  .ptitle{font-size:13pt;font-weight:700;margin:0 0 3mm}
+  .small{font-size:8.5pt;color:#444}
+  thead{display:table-header-group}
+  tr{page-break-inside:avoid}
+  .phead{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid #333;padding-bottom:2mm;margin-bottom:4mm;font-size:9pt;gap:6mm}
+  .phead .ph-c{text-align:center;flex:1}
+  .phead .ph-r,.phead .ph-l{min-width:38mm;color:#333}
+  .brandline{font-size:12pt;letter-spacing:2px;color:#0f6b63;margin-bottom:8mm}
+  .pboq{width:100%;table-layout:fixed}
+  .pboq td.desc{text-align:right;line-height:1.5;white-space:normal;word-break:break-word}
+  tr.psec td{font-weight:700;background:#e8e8e8 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  tr.ptot td{font-weight:700;background:#f2f2f2 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pboq thead tr.sub th{background:#f7f7f7 !important;font-weight:600}
+  .ptotals{width:64%;margin:4mm auto 0 auto;table-layout:fixed}
+  .pend{page-break-inside:avoid}
+  .ptotals td{padding:2mm 3mm}
+  .words{font-weight:700;margin:3mm 0 0;text-align:center;font-size:10pt}
+  .grid2{width:100%}
+  .p-cover .brandline{text-align:center}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Craft MUD</h1>
+    <div class="sub">حصر كميات ومقايسة أعمال · نسخة أولى</div>
+  </div>
+  <div class="spacer"></div>
+  <button class="ghost" id="btnSave" title="حفظ ملف المشروع على جهازك">حفظ ملف</button>
+  <button class="ghost" id="btnOpen" title="فتح ملف مشروع">فتح ملف</button>
+  <button class="primary" id="btnPrint">طباعة / PDF</button>
+</header>
+<nav class="tabs" id="tabs">
+  <button data-p="project" class="on">المشروع</button>
+  <button data-p="concrete">الخرسانة</button>
+  <button data-p="steel">حديد التسليح</button>
+  <button data-p="cutting">القص والشراء</button>
+  <button data-p="boq">المقايسة</button>
+  <button data-p="help">طريقة الاستخدام</button>
+</nav>
+<main>
+<section class="pane on" id="pane-project">
+  <div class="card">
+    <h2>بيانات المشروع</h2>
+    <div class="grid">
+      <label class="f">اسم المشروع<input id="m-project" placeholder="مثال: محطة تموين وخدمة سيارات - سوهاج الجديدة"></label>
+      <label class="f">رقم المشروع / كود المستند<input id="m-code" placeholder="CM-001"></label>
+      <label class="f">الجهة المالكة / العميل<input id="m-client"></label>
+      <label class="f">المقاول<input id="m-contractor"></label>
+      <label class="f">الاستشاري / المكتب<input id="m-consultant"></label>
+      <label class="f">التاريخ<input id="m-date" type="date"></label>
+      <label class="f">أعدّه<input id="m-by" placeholder="الاسم"></label>
+      <label class="f">المراجعة<input id="m-rev" placeholder="Rev 0"></label>
+    </div>
+    <label class="f" style="margin-top:10px">ملاحظات تظهر في الغلاف<input id="m-notes" placeholder="مثال: كميات مبدئية للمراجعة"></label>
+  </div>
+  <div class="card">
+    <h2>إعدادات الحساب</h2>
+    <div class="grid">
+      <label class="f">طول سيخ الشراء (م)<input id="s-stock" type="number" step="0.5" value="12"></label>
+      <label class="f">نسبة الهالك في القص (%)<input id="s-waste" type="number" step="0.5" value="5"></label>
+      <label class="f">إظهار الأسعار في المقايسة
+        <select id="s-prices"><option value="1">نعم</option><option value="0">لا (كميات فقط)</option></select>
+      </label>
+      <label class="f">نسبة الخصم (%)<input id="s-discount" type="number" step="0.5" value="0"></label>
+      <label class="f">مصاريف إدارية / إضافات (%)<input id="s-admin" type="number" step="0.5" value="0"></label>
+      <label class="f">ضريبة القيمة المضافة (%)<input id="s-vat" type="number" step="0.5" value="0"></label>
+      <label class="f">أعمدة الجنيه / القرش في الطباعة
+        <select id="s-cents"><option value="0">لا (فئة واحدة)</option><option value="1">نعم (جنيه / قرش)</option></select>
+      </label>
+      <label class="f">إضافة «شامل مما جميعه» لنهاية الوصف
+        <select id="s-incl"><option value="1">نعم</option><option value="0">لا</option></select>
+      </label>
+    </div>
+    <p class="hint">الهالك يُطبّق على أطوال الحديد عند حساب أسياخ الشراء، لا على الكميات الصافية في المقايسة.</p>
+  </div>
+  <div class="note">كل الأرقام تُحسب في المتصفح وتُحفظ على جهازك فقط. لا حساب ولا سيرفر. راجع كل رقم قبل الاعتماد.</div>
+</section>
+
+<section class="pane" id="pane-concrete">
+  <div class="card">
+    <h2>العناصر الخرسانية</h2>
+    <p class="hint">الأبعاد بالمتر. الحجم = الطول × العرض × العمق × العدد. للأعمدة: الطول = عرض المقطع، العرض = عمق المقطع. مساحة الشدات تقديرية حسب نوع العنصر.</p>
+    <table>
+      <thead><tr>
+        <th style="width:120px">النوع</th><th>البيان / الموقع</th><th style="width:70px">العدد</th>
+        <th style="width:85px">الطول م</th><th style="width:85px">العرض م</th><th style="width:85px">العمق م</th>
+        <th style="width:95px">الرتبة</th><th style="width:85px">الحجم م³</th><th style="width:90px">الشدات م²</th><th style="width:36px"></th>
+      </tr></thead>
+      <tbody id="tbConcrete"></tbody>
+      <tfoot><tr>
+        <td colspan="7">الإجمالي</td><td class="num" id="cvTotal">0.00</td><td class="num" id="cfTotal">0.00</td><td></td>
+      </tr></tfoot>
+    </table>
+    <div class="totbar"><button id="btnAddElem" class="primary">+ عنصر</button>
+      <span>الخرسانة: <b id="cvTotal2">0.00</b> م³ · الشدات: <b id="cfTotal2">0.00</b> م²</span></div>
+  </div>
+  <div class="card"><h2>ملخص الخرسانة بالرتبة</h2><table><thead><tr><th>الرتبة</th><th>الحجم م³</th><th>النسبة</th></tr></thead><tbody id="tbGrades"></tbody></table></div>
+</section>
+
+<section class="pane" id="pane-steel">
+  <div class="card">
+    <h2>بنود حديد التسليح</h2>
+    <p class="hint">أدخل عدد الأسياخ وطول السيخ الواحد. الوزن = الطول × وزن المتر للقطر. وزن المتر = 0.00617 × القطر².</p>
+    <table>
+      <thead><tr>
+        <th style="width:120px">العنصر</th><th>البيان / المارك</th><th style="width:85px">القطر مم</th>
+        <th style="width:75px">العدد</th><th style="width:95px">طول السيخ م</th><th style="width:95px">الطول الكلي م</th>
+        <th style="width:90px">وزن المتر</th><th style="width:95px">الوزن كجم</th><th style="width:36px"></th>
+      </tr></thead>
+      <tbody id="tbSteel"></tbody>
+      <tfoot><tr><td colspan="7">إجمالي الحديد الصافي</td><td class="num" id="swTotal">0</td><td></td></tr></tfoot>
+    </table>
+    <div class="totbar"><button id="btnAddBar" class="primary">+ بند حديد</button>
+      <span>الصافي: <b id="swTotal2">0</b> كجم = <b id="swTon">0.000</b> طن</span></div>
+  </div>
+  <div class="card"><h2>أوزان الأقطار المستخدمة</h2><table><thead><tr><th>القطر مم</th><th>وزن المتر كجم</th><th>الطول الكلي م</th><th>الوزن كجم</th></tr></thead><tbody id="tbDia"></tbody></table>
+    <p class="hint">الأقطار المتاحة: 10، 12، 16، 19، 22، 25 مم حسب العرف المصري. لو محتاج 8 مم للكانات قول وأضيفه.</p></div>
+</section>
+
+<section class="pane" id="pane-cutting">
+  <div class="card">
+    <h2>القص والشراء</h2>
+    <p class="hint">أسياخ الشراء = الطول الكلي ÷ (طول السيخ × (1 − الهالك))، مقرّبة لأعلى. وزن الشراء = أسياخ الشراء × طول السيخ × وزن المتر.</p>
+    <table><thead><tr>
+      <th>القطر مم</th><th>الطول الكلي م</th><th>وزن صافٍ كجم</th><th>أسياخ شراء (12 م)</th>
+      <th>وزن شراء كجم</th><th>هالك كجم</th><th>الفواقد المتبقية م</th>
+    </tr></thead><tbody id="tbCut"></tbody>
+    <tfoot><tr><td>الإجمالي</td><td class="num" id="cutLen">0</td><td class="num" id="cutNet">0</td><td class="num" id="cutBars">0</td><td class="num" id="cutGross">0</td><td class="num" id="cutWaste">0</td><td></td></tr></tfoot></table>
+    <div class="note">الفواقد = إجمالي طول الشراء − الطول الكلي. لا تُحسب وصلات التراكب هنا؛ أضفها كبند حديد منفصل إن لزم.</div>
+  </div>
+</section>
+
+<section class="pane" id="pane-boq">
+  <div class="card">
+    <h2>المقايسة</h2>
+    <div class="totbar" style="margin-top:0">
+      <span class="hint">البنود قابلة للتعديل. زر «توليد من الحصر» يضيف بنود الخرسانة والحديد من صفحات الحصر.</span>
+      <span><button id="btnGenBoq" class="primary">توليد من الحصر</button> <button id="btnAddSec">+ باب</button></span>
+    </div>
+  </div>
+  <div id="boqBody"></div>
+  <div class="card">
+    <div class="totbar">
+      <span>إجمالي الأعمال: <b id="boqSub">0.00</b></span>
+      <span>الخصم: <b id="boqDisc">0.00</b></span>
+      <span>الصافي: <b id="boqNet">0.00</b></span>
+      <span>إضافات: <b id="boqAdmin">0.00</b></span>
+      <span>ضريبة: <b id="boqTax">0.00</b></span>
+      <span>الإجمالي النهائي: <b id="boqGrand">0.00</b></span>
+    </div>
+    <p class="hint" id="boqWords" style="margin-top:6px"></p>
+  </div>
+</section>
+
+<section class="pane" id="pane-help">
+  <div class="card">
+    <h2>طريقة الاستخدام</h2>
+    <ol>
+      <li>املأ بيانات المشروع، ثم الإعدادات (طول السيخ والهالك).</li>
+      <li>في «الخرسانة» أضف كل عنصر: قواعد، سملات، أعمدة، كمرات، بلاطات، حوائط. الحجم والشدات تُحسب تلقائيًا.</li>
+      <li>في «حديد التسليح» أضف بنود الأسياخ: القطر والعدد وطول السيخ. الوزن يُحسب بوزن المتر القياسي.</li>
+      <li>«القص والشراء» يحوّل الأطوال إلى أسياخ 12 م مع الهالك.</li>
+      <li>في «المقايسة» اضغط «توليد من الحصر» لإنشاء الأبواب والبنود، ثم عدّل الوصف والوحدة والسعر.</li>
+      <li>«طباعة / PDF» يخرج غلاف + ملخص + جدول المقايسة على A4، وتختار «حفظ كـ PDF» في نافذة الطباعة.</li>
+    </ol>
+    <p class="hint">الملف يعمل بدون إنترنت وبدون تثبيت. احفظ نسخة من ملف المشروع (JSON) بجانب كل تعديل مهم.</p>
+  </div>
+</section>
+</main>
+<div id="printArea"></div>
+<input type="file" id="fileInput" accept=".json,application/json" style="display:none">
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const DIAS = [10,12,16,19,22,25];
+const WEIGHT = d => 0.00617 * d * d;              // kg/m, d in mm
+const n = v => { const x = parseFloat(String(v).replace(/,/g,"")); return isFinite(x) ? x : 0; };
+const f2 = v => n(v).toLocaleString("en-US",{minimumFractionDigits:2, maximumFractionDigits:2});
+const f3 = v => n(v).toLocaleString("en-US",{minimumFractionDigits:3, maximumFractionDigits:3});
+const f0 = v => n(v).toLocaleString("en-US",{maximumFractionDigits:0});
+const esc = s => String(s==null?"":s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const uid = () => Math.random().toString(36).slice(2,9);
+
+const TYPES = {
+  footing:   {label:"قاعدة",        formwork:(e)=> 2*(n(e.L)+n(e.W))*n(e.H)},
+  tie:       {label:"سملة / ميد",   formwork:(e)=> 2*(n(e.L)+n(e.W))*n(e.H) + n(e.L)*n(e.W)},
+  column:    {label:"عمود",         formwork:(e)=> 2*(n(e.L)+n(e.W))*n(e.H)},
+  beam:      {label:"كمرة",         formwork:(e)=> n(e.L)*(n(e.W) + 2*n(e.H))},
+  slab:      {label:"بلاطة",        formwork:(e)=> n(e.L)*n(e.W)},
+  wall:      {label:"حائط خرساني",  formwork:(e)=> 2*n(e.L)*n(e.H)},
+  other:     {label:"أخرى",         formwork:(e)=> 0}
+};
+const GRADES = ["C20","C25","C30","C35","C40"];
+const UNITS  = ["م3","م2","م.ط","طن","كجم","عدد","مقطوعية","ج.م"];
+
+const blank = () => ({
+  meta:{project:"",code:"",client:"",contractor:"",consultant:"",date:"",by:"",rev:"Rev 0",notes:""},
+  settings:{stock:12,waste:5,prices:1,tax:0,discount:0,admin:0,cents:0,incl:1},
+  elements:[], bars:[], boq:[]
+});
+
+let S = blank();
+
+/* ---------- persistence ---------- */
+const KEY = "craftmud.v1";
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}
+}
+function load(){
+  try{ const raw = localStorage.getItem(KEY); if(!raw) return; const o = JSON.parse(raw);
+    if(o && typeof o==="object"){ const d = blank(); S = Object.assign(d, o); S.settings = Object.assign(d.settings, o.settings||{}); }
+  }catch(e){}
+}
+
+/* ---------- computed take-off ---------- */
+function elemVol(e){ return n(e.L)*n(e.W)*n(e.H)*n(e.count); }
+function elemForm(e){ const t = TYPES[e.type]||TYPES.other; return t.formwork(e)*n(e.count); }
+function steelRow(b){ const len = n(b.count)*n(b.len); return {len, kg: len*WEIGHT(n(b.dia))}; }
+function totals(){
+  let vol=0, form=0, kg=0;
+  S.elements.forEach(e=>{ vol+=elemVol(e); form+=elemForm(e); });
+  S.bars.forEach(b=>{ kg += steelRow(b).kg; });
+  const byGrade={}, byDia={};
+  S.elements.forEach(e=>{ const g=e.grade||"C25"; byGrade[g]=(byGrade[g]||0)+elemVol(e); });
+  S.bars.forEach(b=>{ const d=n(b.dia)||0; if(!d) return; const r=steelRow(b); byDia[d]=byDia[d]||{len:0,kg:0}; byDia[d].len+=r.len; byDia[d].kg+=r.kg; });
+  return {vol, form, kg, byGrade, byDia};
+}
+function cuttingRows(){
+  const t = totals(), stock = n(S.settings.stock)||12, waste = n(S.settings.waste)/100;
+  return Object.keys(t.byDia).map(Number).sort((a,b)=>a-b).map(d=>{
+    const r = t.byDia[d];
+    const bars = Math.ceil(r.len / (stock*(1-waste) || 1));
+    const gross = bars*stock*WEIGHT(d);
+    return {dia:d, len:r.len, net:r.kg, bars, gross, wasteKg:gross-r.kg, left:bars*stock-r.len};
+  });
+}
+
+/* ---------- render: project ---------- */
+const META = [["m-project","project"],["m-code","code"],["m-client","client"],["m-contractor","contractor"],
+  ["m-consultant","consultant"],["m-date","date"],["m-by","by"],["m-rev","rev"],["m-notes","notes"]];
+const SET  = [["s-stock","stock"],["s-waste","waste"],["s-prices","prices"],["s-discount","discount"],
+  ["s-admin","admin"],["s-vat","tax"],["s-cents","cents"],["s-incl","incl"]];
+function fillProject(){
+  META.forEach(([id,k])=>{ $(id).value = S.meta[k]||""; });
+  SET.forEach(([id,k])=>{ $(id).value = S.settings[k]; });
+}
+function bindProject(){
+  META.forEach(([id,k])=> $(id).addEventListener("input", e=>{ S.meta[k]=e.target.value; save(); }));
+  SET.forEach(([id,k])=> $(id).addEventListener("input", e=>{ S.settings[k]=e.target.value; save(); renderAll(); }));
+}
+
+/* ---------- render: concrete ---------- */
+function renderConcrete(){
+  const tb = $("tbConcrete");
+  tb.innerHTML = S.elements.map(e=>{
+    const t = TYPES[e.type]||TYPES.other;
+    return `<tr data-id="${e.id}">
+      <td><select data-k="elements" data-f="type">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}"${e.type===k?" selected":""}>${v.label}</option>`).join("")}</select></td>
+      <td><input data-k="elements" data-f="label" value="${esc(e.label)}" placeholder="مثال: قواعد F1-F8"></td>
+      <td><input class="num" type="number" step="1" data-k="elements" data-f="count" value="${e.count}"></td>
+      <td><input class="num" type="number" step="0.05" data-k="elements" data-f="L" value="${e.L}"></td>
+      <td><input class="num" type="number" step="0.05" data-k="elements" data-f="W" value="${e.W}"></td>
+      <td><input class="num" type="number" step="0.05" data-k="elements" data-f="H" value="${e.H}"></td>
+      <td><select data-k="elements" data-f="grade">${GRADES.map(g=>`<option${e.grade===g?" selected":""}>${g}</option>`).join("")}</select></td>
+      <td class="num">${f2(elemVol(e))}</td>
+      <td class="num">${f2(elemForm(e))}</td>
+      <td><button class="row-del" data-del="elements" data-id="${e.id}" title="حذف">×</button></td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="10" class="hint">لا عناصر بعد. اضغط «+ عنصر».</td></tr>`;
+  const t = totals();
+  $("cvTotal").textContent = f2(t.vol); $("cvTotal2").textContent = f2(t.vol);
+  $("cfTotal").textContent = f2(t.form); $("cfTotal2").textContent = f2(t.form);
+  const gk = Object.keys(t.byGrade);
+  $("tbGrades").innerHTML = gk.length ? gk.map(g=>`<tr><td>${g}</td><td class="num">${f2(t.byGrade[g])}</td><td class="num">${t.vol?f2(t.byGrade[g]/t.vol*100):0}%</td></tr>`).join("")
+    : `<tr><td colspan="3" class="hint">—</td></tr>`;
+}
+
+/* ---------- render: steel ---------- */
+function renderSteel(){
+  const tb = $("tbSteel");
+  tb.innerHTML = S.bars.map(b=>{
+    const r = steelRow(b);
+    return `<tr data-id="${b.id}">
+      <td><input data-k="bars" data-f="elem" value="${esc(b.elem)}" placeholder="قواعد / كمرات"></td>
+      <td><input data-k="bars" data-f="mark" value="${esc(b.mark)}" placeholder="B1 - سفلي"></td>
+      <td><select data-k="bars" data-f="dia">${DIAS.map(d=>`<option value="${d}"${n(b.dia)===d?" selected":""}>${d}</option>`).join("")}</select></td>
+      <td><input class="num" type="number" step="1" data-k="bars" data-f="count" value="${b.count}"></td>
+      <td><input class="num" type="number" step="0.05" data-k="bars" data-f="len" value="${b.len}"></td>
+      <td class="num">${f2(r.len)}</td>
+      <td class="num">${f3(WEIGHT(n(b.dia)))}</td>
+      <td class="num">${f2(r.kg)}</td>
+      <td><button class="row-del" data-del="bars" data-id="${b.id}" title="حذف">×</button></td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="9" class="hint">لا بنود حديد بعد. اضغط «+ بند حديد».</td></tr>`;
+  const t = totals();
+  $("swTotal").textContent = f2(t.kg); $("swTotal2").textContent = f2(t.kg); $("swTon").textContent = f3(t.kg/1000);
+  const ds = Object.keys(t.byDia).map(Number).sort((a,b)=>a-b);
+  $("tbDia").innerHTML = ds.length ? ds.map(d=>`<tr><td>${d}</td><td class="num">${f3(WEIGHT(d))}</td><td class="num">${f2(t.byDia[d].len)}</td><td class="num">${f2(t.byDia[d].kg)}</td></tr>`).join("")
+    : `<tr><td colspan="4" class="hint">—</td></tr>`;
+}
+
+/* ---------- render: cutting ---------- */
+function renderCutting(){
+  const rows = cuttingRows();
+  $("tbCut").innerHTML = rows.length ? rows.map(r=>`<tr>
+      <td>${r.dia}</td><td class="num">${f2(r.len)}</td><td class="num">${f2(r.net)}</td>
+      <td class="num">${r.bars}</td><td class="num">${f2(r.gross)}</td><td class="num">${f2(r.wasteKg)}</td><td class="num">${f2(r.left)}</td>
+    </tr>`).join("") : `<tr><td colspan="7" class="hint">أضف بنود حديد أولًا.</td></tr>`;
+  const sum = k => rows.reduce((a,r)=>a+r[k],0);
+  $("cutLen").textContent = f2(sum("len")); $("cutNet").textContent = f2(sum("net"));
+  $("cutBars").textContent = f0(sum("bars")); $("cutGross").textContent = f2(sum("gross")); $("cutWaste").textContent = f2(sum("wasteKg"));
+}
+
+/* ---------- events: rows ---------- */
+function bindTables(){
+  document.addEventListener("input", e=>{
+    const el = e.target, k = el.dataset.k, f = el.dataset.f;
+    if(k!=="elements" && k!=="bars") return;
+    const row = el.closest("tr"); if(!row) return;
+    const item = S[k].find(x=>x.id===row.dataset.id); if(!item) return;
+    item[f] = (el.type==="number") ? n(el.value) : el.value;
+    save();
+    if(k==="elements") renderConcrete(); else renderSteel();
+    renderCutting(); renderBoq();
+  });
+  document.addEventListener("change", e=>{
+    const el = e.target;
+    if(el.dataset && (el.dataset.k==="elements"||el.dataset.k==="bars") && (el.tagName==="SELECT")){
+      const k = el.dataset.k, f = el.dataset.f, row = el.closest("tr");
+      const item = S[k].find(x=>x.id===row.dataset.id); if(!item) return;
+      item[f] = el.value; save();
+      if(k==="elements") renderConcrete(); else renderSteel();
+      renderCutting(); renderBoq();
+    }
+  });
+  document.addEventListener("click", e=>{
+    const d = e.target.dataset;
+    if(d && d.del){
+      S[d.del] = S[d.del].filter(x=>x.id!==d.id);
+      save(); renderConcrete(); renderSteel(); renderCutting(); renderBoq();
+    }
+  });
+  $("btnAddElem").onclick = ()=>{
+    S.elements.push({id:uid(),type:"footing",label:"",count:1,L:1,W:1,H:0.4,grade:"C25"});
+    save(); renderConcrete();
+  };
+  $("btnAddBar").onclick = ()=>{
+    S.bars.push({id:uid(),elem:"",mark:"",dia:16,count:10,len:6});
+    save(); renderSteel(); renderCutting();
+  };
+}
+
+/* ---------- BOQ ---------- */
+function itemTotal(it){ return n(it.qty)*n(it.price); }
+function boqTotals(){
+  let sub = 0;
+  S.boq.forEach(s=>s.items.forEach(it=>{ sub += itemTotal(it); }));
+  const dPct = n(S.settings.discount), aPct = n(S.settings.admin), vPct = n(S.settings.tax);
+  const discount = sub * dPct/100;
+  const afterDiscount = sub - discount;
+  const admin = afterDiscount * aPct/100;
+  const base = afterDiscount + admin;
+  const vat = base * vPct/100;
+  return {sub, dPct, discount, afterDiscount, aPct, admin, base, vPct, vat, grand: base+vat};
+}
+
+/* ---------- Arabic wording helpers ---------- */
+const ONES = ["","واحد","اثنان","ثلاثة","أربعة","خمسة","ستة","سبعة","ثمانية","تسعة"];
+const TENS = ["","عشرة","عشرون","ثلاثون","أربعون","خمسون","ستون","سبعون","ثمانون","تسعون"];
+const HUND = ["","مائة","مائتان","ثلاثمائة","أربعمائة","خمسمائة","ستمائة","سبعمائة","ثمانمائة","تسعمائة"];
+function three(n0){
+  const h = Math.floor(n0/100), r = n0%100;
+  const parts = [];
+  if(h) parts.push(HUND[h]);
+  if(r){
+    if(r<11) parts.push(ONES[r] || "عشرة");
+    else if(r<20) parts.push((r===11?"أحد عشر":r===12?"اثنا عشر":ONES[r-10]+" عشر"));
+    else { const t = Math.floor(r/10), o = r%10; parts.push(o ? ONES[o]+" و"+TENS[t] : TENS[t]); }
+  }
+  return parts.join(" و");
+}
+function arInt(num){
+  num = Math.floor(Math.abs(num));
+  if(num===0) return "صفر";
+  const groups = [[1000000000,"مليار","ملياران","مليارات"],[1000000,"مليون","مليونان","ملايين"],[1000,"ألف","ألفان","آلاف"]];
+  const out = [];
+  let rest = num;
+  for(const [val,sing,dual,plur] of groups){
+    const c = Math.floor(rest/val); rest %= val;
+    if(!c) continue;
+    if(c===1) out.push(sing);
+    else if(c===2) out.push(dual);
+    else if(c<=10) out.push(three(c)+" "+plur);
+    else out.push(three(c)+" "+sing);
+  }
+  if(rest) out.push(three(rest));
+  return out.join(" و");
+}
+function tafqeet(v){
+  const total = Math.round(Math.abs(n(v))*100);
+  const pounds = Math.floor(total/100), piasters = total%100;
+  let txt = "فقط وقدره " + arInt(pounds) + " جنيهًا مصريًا";
+  if(piasters) txt += " و" + arInt(piasters) + " قرشًا";
+  return txt + " لا غير";
+}
+function unitPhrase(u){
+  return ({"م3":"بالمتر المكعب","م2":"بالمتر المسطح","م.ط":"بالمتر الطولي","طن":"بالطن",
+    "كجم":"بالكيلوجرام","عدد":"بالعدد","مقطوعية":"مقطوعية","ج.م":"بالجنيه المصري"})[u] || "";
+}
+function renderBoq(){
+  const prices = String(S.settings.prices)!=="0";
+  $("boqBody").innerHTML = S.boq.map((s,si)=>{
+    const st = s.items.reduce((a,it)=>a+itemTotal(it),0);
+    return `<div class="card" data-sec="${s.id}">
+      <div class="totbar" style="margin:0 0 8px">
+        <span><b>${si+1}.</b> <input data-secname="${s.id}" value="${esc(s.name)}" style="width:min(420px,60%);display:inline-block"></span>
+        <span>${s.auto?`<span class="pill">مولّد من الحصر</span>`:""} <button class="row-del" data-delsec="${s.id}" title="حذف الباب">×</button></span>
+      </div>
+      <table><thead><tr>
+        <th style="width:60px">البند</th><th>الوصف</th><th style="width:95px">الوحدة</th>
+        <th style="width:95px">الكمية</th>${prices?`<th style="width:105px">الفئة</th><th style="width:110px">الإجمالي</th>`:""}<th style="width:36px"></th>
+      </tr></thead><tbody>
+      ${s.items.map((it,ii)=>`<tr data-sec="${s.id}" data-item="${it.id}">
+        <td>${si+1}.${ii+1}</td>
+        <td><textarea rows="2" data-k="item" data-f="desc" data-sec="${s.id}" data-item="${it.id}">${esc(it.desc)}</textarea></td>
+        <td><select data-k="item" data-f="unit" data-sec="${s.id}" data-item="${it.id}">${UNITS.map(u=>`<option${it.unit===u?" selected":""}>${u}</option>`).join("")}</select></td>
+        <td><input class="num" type="number" step="0.01" data-k="item" data-f="qty" data-sec="${s.id}" data-item="${it.id}" value="${it.qty}"></td>
+        ${prices?`<td><input class="num" type="number" step="0.01" data-k="item" data-f="price" data-sec="${s.id}" data-item="${it.id}" value="${it.price}"></td>
+        <td class="num">${f2(itemTotal(it))}</td>`:""}
+        <td><button class="row-del" data-delitem="${it.id}" data-sec="${s.id}">×</button></td>
+      </tr>`).join("") || `<tr><td colspan="${prices?7:5}" class="hint">لا بنود في هذا الباب.</td></tr>`}
+      </tbody>
+      <tfoot><tr><td colspan="${prices?4:3}">إجمالي الباب</td><td class="num">${prices?f2(st):""}</td><td></td></tr></tfoot>
+      </table>
+      <div style="margin-top:8px"><button data-additem="${s.id}">+ بند</button></div>
+    </div>`;
+  }).join("") || `<div class="card hint">لا أبواب بعد. اضغط «توليد من الحصر» أو «+ باب».</div>`;
+  const t = boqTotals();
+  $("boqSub").textContent = f2(t.sub); $("boqDisc").textContent = f2(t.discount);
+  $("boqNet").textContent = f2(t.afterDiscount); $("boqAdmin").textContent = f2(t.admin);
+  $("boqTax").textContent = f2(t.vat); $("boqGrand").textContent = f2(t.grand);
+  $("boqWords").textContent = t.grand ? tafqeet(t.grand) : "";
+}
+function bindBoq(){
+  document.addEventListener("input", e=>{
+    const el = e.target;
+    if(el.dataset && el.dataset.secname){
+      const s = S.boq.find(x=>x.id===el.dataset.secname); if(!s) return; s.name = el.value; save(); return;
+    }
+    if(el.dataset && el.dataset.k==="item"){
+      const s = S.boq.find(x=>x.id===el.dataset.sec); if(!s) return;
+      const it = s.items.find(x=>x.id===el.dataset.item); if(!it) return;
+      const f = el.dataset.f;
+      it[f] = (el.type==="number") ? n(el.value) : el.value;
+      save(); renderBoq();
+    }
+  });
+  document.addEventListener("change", e=>{
+    const el = e.target;
+    if(el.dataset && el.dataset.k==="item" && el.tagName==="SELECT"){
+      const s = S.boq.find(x=>x.id===el.dataset.sec); if(!s) return;
+      const it = s.items.find(x=>x.id===el.dataset.item); if(!it) return;
+      it[el.dataset.f] = el.value; save(); renderBoq();
+    }
+  });
+  document.addEventListener("click", e=>{
+    const d = e.target.dataset || {};
+    if(d.delitem){
+      const s = S.boq.find(x=>x.id===d.sec); if(!s) return;
+      s.items = s.items.filter(x=>x.id!==d.delitem); save(); renderBoq();
+    }
+    if(d.delsec){ S.boq = S.boq.filter(x=>x.id!==d.delsec); save(); renderBoq(); }
+    if(d.additem){
+      const s = S.boq.find(x=>x.id===d.additem); if(!s) return;
+      s.items.push({id:uid(),desc:"",unit:"م3",qty:0,price:0}); save(); renderBoq();
+    }
+  });
+  $("btnAddSec").onclick = ()=>{ S.boq.push({id:uid(),name:"باب جديد",auto:false,items:[]}); save(); renderBoq(); };
+  $("btnGenBoq").onclick = generateBoq;
+}
+
+function generateBoq(){
+  const t = totals();
+  const keep = S.boq.filter(s=>!s.auto);
+  const groups = {};
+  S.elements.forEach(e=>{ const k = (TYPES[e.type]||TYPES.other).label + "|" + (e.grade||"C25"); groups[k] = (groups[k]||0) + elemVol(e); });
+  const conc = Object.keys(groups).map(k=>{
+    const [lab, grade] = k.split("|");
+    return {id:uid(), desc:`خرسانة مسلحة — ${lab} — رتبة ${grade}: توريد وصب ومعالجة حسب المواصفات`, unit:"م3", qty:+groups[k].toFixed(2), price:0};
+  });
+  const form = {};
+  S.elements.forEach(e=>{ const lab = (TYPES[e.type]||TYPES.other).label; form[lab]=(form[lab]||0)+elemForm(e); });
+  const formItems = Object.keys(form).map(lab=>({id:uid(), desc:`شدات خشبية — ${lab}: تركيب وفك وترميم`, unit:"م2", qty:+form[lab].toFixed(2), price:0}));
+  const ds = Object.keys(t.byDia).map(Number).sort((a,b)=>a-b);
+  const steelItems = ds.map(d=>({id:uid(), desc:`حديد تسليح مشرشر قطر ${d} مم — ES 262-2، وزن ${f3(WEIGHT(d))} كجم/م، توريد وتشغيل وربط`, unit:"طن", qty:+(t.byDia[d].kg/1000).toFixed(3), price:0}));
+  const auto = [];
+  if(conc.length) auto.push({id:uid(), name:"أعمال الخرسانة المسلحة", auto:true, items:conc});
+  if(formItems.length) auto.push({id:uid(), name:"أعمال الشدات الخشبية", auto:true, items:formItems});
+  if(steelItems.length) auto.push({id:uid(), name:"أعمال حديد التسليح", auto:true, items:steelItems});
+  S.boq = auto.concat(keep);
+  save(); renderBoq();
+}
+
+/* ---------- print ---------- */
+function dmy(v){
+  if(!v) return "";
+  const p = String(v).split("-");
+  return p.length===3 ? `${p[2]}/${p[1]}/${p[0]}` : v;
+}
+function buildPrint(){
+  const t = totals(), rows = cuttingRows(), bt = boqTotals();
+  const prices = String(S.settings.prices)!=="0";
+  const cents  = String(S.settings.cents)==="1";
+  const incl   = String(S.settings.incl)!=="0";
+  const m = S.meta;
+
+  const head = (title) => `<div class="phead">
+    <div class="ph-r">${esc(m.consultant||"")}</div>
+    <div class="ph-c"><b>Craft MUD</b><br>${title}</div>
+    <div class="ph-l">${esc(m.code||"")}<br>${esc(dmy(m.date))}</div>
+  </div>`;
+
+  const fields = [["اسم المشروع",m.project],["الجهة المالكة",m.client],["المقاول",m.contractor],
+    ["الاستشاري / المكتب",m.consultant],["رقم المستند",m.code],["التاريخ",dmy(m.date)],
+    ["أعدّه",m.by],["المراجعة",m.rev]].filter(r=>String(r[1]||"").trim());
+
+  const cover = `<div class="sheet">
+    <div class="p-cover">
+      <div class="brandline">Craft MUD</div>
+      <h1>مقايسة تقديرية</h1>
+      ${m.project?`<h2>${esc(m.project)}</h2>`:""}
+      <table>${fields.map(r=>`<tr><td style="width:38%">${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("")}</table>
+      ${m.notes?`<p class="small" style="margin-top:10mm">${esc(m.notes)}</p>`:""}
+      <div class="sign"><div>المقاول</div><div>الاستشاري</div><div>الجهة المالكة</div></div>
+    </div>
+  </div>`;
+
+  const grades = Object.keys(t.byGrade);
+  const summary = `<div class="sheet">
+    ${head("ملخص الكميات")}
+    <h3 class="ptitle">ملخص الكميات</h3>
+    <table class="grid2">
+      <thead><tr><th>البند</th><th>الوحدة</th><th>الكمية</th></tr></thead>
+      <tbody>
+        <tr><td>إجمالي الخرسانة</td><td>م3</td><td>${f2(t.vol)}</td></tr>
+        ${grades.map(g=>`<tr><td>خرسانة رتبة ${g}</td><td>م3</td><td>${f2(t.byGrade[g])}</td></tr>`).join("")}
+        <tr><td>إجمالي الشدات</td><td>م2</td><td>${f2(t.form)}</td></tr>
+        <tr><td>حديد التسليح الصافي</td><td>طن</td><td>${f3(t.kg/1000)}</td></tr>
+      </tbody>
+    </table>
+    <h3 class="ptitle">حديد التسليح والشراء</h3>
+    <table class="grid2">
+      <thead><tr><th>القطر مم</th><th>الطول الكلي م</th><th>الصافي كجم</th><th>أسياخ شراء ${f0(S.settings.stock)} م</th><th>وزن الشراء كجم</th><th>الهالك كجم</th></tr></thead>
+      <tbody>${rows.length?rows.map(r=>`<tr><td>${r.dia}</td><td>${f2(r.len)}</td><td>${f2(r.net)}</td><td>${r.bars}</td><td>${f2(r.gross)}</td><td>${f2(r.wasteKg)}</td></tr>`).join(""):`<tr><td colspan="6">—</td></tr>`}</tbody>
+      ${rows.length?`<tfoot><tr><td>الإجمالي</td><td>${f2(rows.reduce((a,r)=>a+r.len,0))}</td><td>${f2(t.kg)}</td><td>${f0(rows.reduce((a,r)=>a+r.bars,0))}</td><td>${f2(rows.reduce((a,r)=>a+r.gross,0))}</td><td>${f2(rows.reduce((a,r)=>a+r.wasteKg,0))}</td></tr></tfoot>`:""}
+    </table>
+    <p class="small">هالك القص ${f2(S.settings.waste)}% — طول سيخ الشراء ${f2(S.settings.stock)} م. الأرقام محسوبة من مدخلات المستخدم وتحتاج مراجعة هندسية قبل الاعتماد.</p>
+  </div>`;
+
+  const cols = prices
+    ? (cents
+        ? `<th style="width:4%">م</th><th>بيان الأعمال</th><th style="width:7%">الوحدة</th><th style="width:9%">الكمية</th><th colspan="2" style="width:14%">الفئة</th><th colspan="2" style="width:16%">الإجمالي</th>
+           <tr class="sub"><th></th><th></th><th></th><th></th><th>جنيه</th><th>قرش</th><th>جنيه</th><th>قرش</th></tr>`
+        : `<th style="width:5%">م</th><th>بيان الأعمال</th><th style="width:8%">الوحدة</th><th style="width:10%">الكمية</th><th style="width:15%">الفئة (ج.م)</th><th style="width:16%">الإجمالي (ج.م)</th>`)
+    : `<th style="width:6%">م</th><th>بيان الأعمال</th><th style="width:10%">الوحدة</th><th style="width:13%">الكمية</th>`;
+
+  const priceCells = (it) => {
+    if(!prices) return "";
+    const tot = itemTotal(it);
+    if(cents){
+      const pj = Math.floor(n(it.price)), pq = Math.round((n(it.price)-pj)*100);
+      const tj = Math.floor(tot), tq = Math.round((tot-tj)*100);
+      return `<td>${f0(pj)}</td><td>${String(pq).padStart(2,"0")}</td><td>${f0(tj)}</td><td>${String(tq).padStart(2,"0")}</td>`;
+    }
+    return `<td>${f2(it.price)}</td><td>${f2(tot)}</td>`;
+  };
+
+  const span = prices ? (cents?8:6) : 4;
+  const boqRows = S.boq.map((sec,si)=>{
+    const secTotal = sec.items.reduce((a,it)=>a+itemTotal(it),0);
+    return `<tr class="psec"><td colspan="${span}">الباب ${si+1}: ${esc(sec.name)}</td></tr>`
+      + (sec.items.length ? sec.items.map((it,ii)=>{
+          const desc = (unitPhrase(it.unit)?unitPhrase(it.unit)+" ":"") + (it.desc||"")
+            + (incl && it.desc ? " — شامل مما جميعه" : "");
+          return `<tr><td>${si+1}.${ii+1}</td><td class="desc">${esc(desc)}</td><td>${esc(it.unit)}</td><td>${f2(it.qty)}</td>${priceCells(it)}</tr>`;
+        }).join("") : `<tr><td></td><td colspan="${span-1}" class="small">لا بنود في هذا الباب.</td></tr>`)
+      + (prices ? `<tr class="ptot"><td colspan="4">إجمالي الباب ${si+1}</td><td colspan="${cents?4:2}">${f2(secTotal)}</td></tr>` : "");
+  }).join("");
+
+  const totRow = (label,val,strong) => `<tr${strong?' class="ptot"':''}><td colspan="2">${label}</td><td colspan="2">${f2(val)}</td></tr>`;
+  const totalsBlock = prices ? `
+    <table class="ptotals">
+      <tbody>
+        ${totRow("إجمالي الأعمال", bt.sub)}
+        ${bt.dPct ? totRow(`الخصم (${f2(bt.dPct)}%)`, -bt.discount) : ""}
+        ${bt.dPct ? totRow("الصافي بعد الخصم", bt.afterDiscount) : ""}
+        ${bt.aPct ? totRow(`المصاريف الإدارية / الإضافات (${f2(bt.aPct)}%)`, bt.admin) : ""}
+        ${(bt.dPct||bt.aPct) ? totRow("الإجمالي", bt.base, true) : ""}
+        ${bt.vPct ? totRow(`ضريبة القيمة المضافة (${f2(bt.vPct)}%)`, bt.vat) : ""}
+        ${totRow("الإجمالي النهائي", bt.grand, true)}
+      </tbody>
+    </table>
+    <p class="words">${bt.grand ? esc(tafqeet(bt.grand)) : "— لم تُدخل الفئات بعد —"}</p>` : "";
+
+  const boqSheet = `<div class="sheet">
+    ${head("جدول الكميات والفئات")}
+    <h3 class="ptitle">${esc(m.project||"مقايسة")} — جدول الكميات والفئات</h3>
+    <table class="pboq">
+      <thead>${cols}</thead>
+      <tbody>${boqRows || `<tr><td colspan="${span}" class="small">لا بنود.</td></tr>`}</tbody>
+    </table>
+    <div class="pend">
+      ${totalsBlock}
+      <p class="small" style="margin-top:4mm">الكميات الواردة بهذا الجدول تقديرية، وتُحاسب الأعمال على الكميات المنفذة فعليًا بالقياس. الأسعار مدخلة يدويًا بواسطة المستخدم.</p>
+      <div class="sign"><div>المقاول</div><div>المهندس المشرف</div><div>الاستشاري</div><div>يعتمد</div></div>
+    </div>
+  </div>`;
+
+  $("printArea").innerHTML = cover + summary + boqSheet;
+}
+
+/* ---------- file save / open ---------- */
+function saveFile(){
+  const blob = new Blob([JSON.stringify(S,null,2)],{type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `craftmud-${(S.meta.code||"project").replace(/[^\w\-]+/g,"_")}.json`;
+  a.click(); URL.revokeObjectURL(a.href);
+}
+function openFile(file){
+  const r = new FileReader();
+  r.onload = ()=>{ try{ const o = JSON.parse(r.result); S = Object.assign(blank(), o); fillProject(); renderAll(); save(); }
+    catch(e){ alert("الملف غير صالح"); } };
+  r.readAsText(file);
+}
+
+/* ---------- tabs / init ---------- */
+function renderAll(){ renderConcrete(); renderSteel(); renderCutting(); renderBoq(); }
+function init(){
+  load();
+  if(!S.meta.date){ const d=new Date(); S.meta.date = d.toISOString().slice(0,10); }
+  if(!S.elements.length){
+    S.elements = [
+      {id:uid(),type:"footing",label:"قواعد منفصلة",count:8,L:2.0,W:2.0,H:0.5,grade:"C25"},
+      {id:uid(),type:"column",label:"أعمدة أرضي",count:8,L:0.3,W:0.6,H:3.5,grade:"C30"},
+      {id:uid(),type:"beam",label:"كمرات أرضي",count:6,L:5.0,W:0.25,H:0.6,grade:"C30"},
+      {id:uid(),type:"slab",label:"بلاطة سقف أرضي",count:1,L:10,W:8,H:0.15,grade:"C30"}
+    ];
+    S.bars = [
+      {id:uid(),elem:"قواعد",mark:"F1 - سفلي X",dia:16,count:64,len:1.9},
+      {id:uid(),elem:"قواعد",mark:"F1 - سفلي Y",dia:16,count:64,len:1.9},
+      {id:uid(),elem:"أعمدة",mark:"C1 - رأسي",dia:16,count:64,len:4.2},
+      {id:uid(),elem:"كمرات",mark:"B1 - سفلي",dia:16,count:24,len:5.4},
+      {id:uid(),elem:"كمرات",mark:"B1 - كانات",dia:10,count:150,len:2.2}
+    ];
+  }
+  fillProject(); bindProject(); bindTables(); bindBoq();
+  $("btnSave").onclick = saveFile;
+  $("btnOpen").onclick = ()=> $("fileInput").click();
+  $("fileInput").onchange = e=>{ if(e.target.files[0]) openFile(e.target.files[0]); };
+  $("btnPrint").onclick = ()=>{ buildPrint(); window.print(); };
+  document.querySelectorAll("nav.tabs button").forEach(b=>{
+    b.onclick = ()=>{
+      document.querySelectorAll("nav.tabs button").forEach(x=>x.classList.remove("on"));
+      document.querySelectorAll("section.pane").forEach(x=>x.classList.remove("on"));
+      b.classList.add("on"); $("pane-"+b.dataset.p).classList.add("on");
+    };
+  });
+  if(!S.boq.length) generateBoq();
+  renderAll();
+  const h = (location.hash||"").replace("#","");
+  if(h){ const b = document.querySelector(`nav.tabs button[data-p="${h}"]`); if(b) b.click(); }
+  if(location.search.indexOf("print")>=0) buildPrint();
+}
+document.addEventListener("DOMContentLoaded", init);
+</script>
+</body>
+</html>
