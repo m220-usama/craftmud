@@ -52,6 +52,7 @@ tfoot td{background:#f7f9fb;font-weight:600}
   header.top,nav.tabs,main{display:none !important}
   #printArea{display:block !important}
   @page{size:A4;margin:14mm 12mm}
+  @page land{size:A4 landscape;margin:12mm 10mm}
   .sheet{page-break-after:always}
   .sheet:last-child{page-break-after:auto}
   table{font-size:9pt}
@@ -82,6 +83,10 @@ tfoot td{background:#f7f9fb;font-weight:600}
   .ptotals td{padding:2mm 3mm}
   .words{font-weight:700;margin:3mm 0 0;text-align:center;font-size:10pt}
   .grid2{width:100%}
+  .sheet.land{page:land}
+  .pbbs{width:100%;table-layout:fixed}
+  .pbbs td{vertical-align:middle}
+  .pfoot{position:fixed;bottom:6mm;left:0;right:0;text-align:center;font-size:8.5pt;color:#555}
   .p-cover .brandline{text-align:center}
 }
 </style>
@@ -102,7 +107,9 @@ tfoot td{background:#f7f9fb;font-weight:600}
   <button data-p="concrete">الخرسانة</button>
   <button data-p="steel">حديد التسليح</button>
   <button data-p="cutting">القص والشراء</button>
+  <button data-p="bbs">جدول التسليح</button>
   <button data-p="boq">المقايسة</button>
+  <button data-p="sections">القطاعات</button>
   <button data-p="help">طريقة الاستخدام</button>
 </nav>
 <main>
@@ -220,6 +227,42 @@ tfoot td{background:#f7f9fb;font-weight:600}
   </div>
 </section>
 
+<section class="pane" id="pane-bbs">
+  <div class="card">
+    <h2>جدول تفريد الحديد (BBS)</h2>
+    <p class="hint">نفس بنود صفحة «حديد التسليح». اختار الشكل وأدخل الأبعاد بالملم، والتطبيق يحسب طول القص ويكتب المعادلة، ويحدّث الطول والعدد في بند الحديد نفسه.</p>
+    <div class="grid">
+      <label class="f">خصم الثنية 90° (× القطر)<input id="b-ded" type="number" step="0.25" value="2"></label>
+      <label class="f">خطاف الكانة (× القطر)<input id="b-hook" type="number" step="0.5" value="10"></label>
+      <label class="f">الغطاء الخرساني (مم)<input id="b-cover" type="number" step="5" value="25"></label>
+    </div>
+    <p class="hint">الغطاء الافتراضي 25 مم لكمرات وأعمدة داخلية، والغطاء للأساسات الملامسة للتربة 50 مم — راجع الإعداد حسب العنصر.</p>
+    <table style="margin-top:10px">
+      <thead><tr><th style="width:110px">الشكل</th><th>الأبعاد (مم)</th><th style="width:95px">القطر</th><th style="width:80px">العدد</th><th style="width:95px">طول القص م</th><th>المعادلة المستخدمة</th></tr></thead>
+      <tbody id="tbBbs"></tbody>
+    </table>
+  </div>
+  <div class="card"><h2>ملخص التفريد</h2><table><thead><tr><th>القطر</th><th>عدد الأسياخ</th><th>الطول الكلي م</th><th>الوزن كجم</th></tr></thead><tbody id="tbBbsSum"></tbody></table>
+  <p class="hint">ورقة التفريد تُطبع مع المقايسة على A4 أفقي، ومعها رسم صغير لكل شكل.</p></div>
+</section>
+
+<section class="pane" id="pane-sections">
+  <div class="card">
+    <h2>القطاعات الحديدية</h2>
+    <p class="hint">المصدر: TABLES FOR STEEL CONSTRUCTIONS — Prof. Dr. Moustafa Korashy, 2001. الأرقام مأخوذة من صفحات الكتاب المذكورة أسفل الجدول، ولم تُكمّل من أي كتالوج آخر.</p>
+    <div class="grid">
+      <label class="f">بحث<input id="sec-q" placeholder="IPE 200 أو 300"></label>
+      <label class="f">العائلة<select id="sec-fam"><option value="">الكل</option></select></label>
+    </div>
+    <table style="margin-top:10px">
+      <thead><tr><th>القطاع</th><th>الوزن كجم/م</th><th>المساحة سم²</th><th>h</th><th>b</th><th>tw</th><th>tf</th><th>Ix سم⁴</th><th>Sx سم³</th><th>rx</th><th>Iy سم⁴</th><th>Sy سم³</th><th>ry</th><th style="width:70px"></th></tr></thead>
+      <tbody id="tbSec"></tbody>
+    </table>
+    <p class="hint" id="secNote"></p>
+  </div>
+  <div class="card" id="secDetail" style="display:none"></div>
+</section>
+
 <section class="pane" id="pane-help">
   <div class="card">
     <h2>طريقة الاستخدام</h2>
@@ -269,6 +312,7 @@ const blank = () => ({
 
 let S = blank();
 
+const SECTIONS = {"IPE":{"name":"I.P.E.","book_page":9,"pdf_page":19,"rows":[{"design":"80","w":6.0,"A":7.64,"Aweb":2.64,"h":80.0,"b":46.0,"s":3.8,"t":5.2,"r1":5.0,"c":10.2,"h2c":59.6,"Ix":80.1,"Sx":20.0,"rx":3.24,"Iy":8.49,"Sy":3.69,"ry":1.05,"w2":null,"dmax":null,"Um":32.8,"Ut":54.8},{"design":"100","w":8.1,"A":10.3,"Aweb":3.63,"h":100.0,"b":55.0,"s":4.1,"t":5.7,"r1":7.0,"c":12.7,"h2c":74.6,"Ix":171.0,"Sx":34.2,"rx":4.07,"Iy":15.9,"Sy":5.79,"ry":1.24,"w2":null,"dmax":null,"Um":40.0,"Ut":49.5},{"design":"120","w":10.4,"A":13.2,"Aweb":4.73,"h":120.0,"b":64.0,"s":4.4,"t":6.3,"r1":7.0,"c":13.3,"h2c":93.4,"Ix":318.0,"Sx":53.0,"rx":4.9,"Iy":27.7,"Sy":8.65,"ry":1.45,"w2":"36","dmax":"M10","Um":47.5,"Ut":45.6},{"design":"140","w":12.9,"A":16.4,"Aweb":5.93,"h":140.0,"b":73.0,"s":4.7,"t":6.9,"r1":7.0,"c":13.9,"h2c":112.2,"Ix":541.0,"Sx":77.3,"rx":5.74,"Iy":44.9,"Sy":12.3,"ry":1.65,"w2":"38","dmax":"M10","Um":55.1,"Ut":42.6},{"design":"160","w":15.8,"A":20.1,"Aweb":7.26,"h":160.0,"b":82.0,"s":5.0,"t":7.4,"r1":9.0,"c":16.4,"h2c":127.2,"Ix":869.0,"Sx":109.0,"rx":6.58,"Iy":68.3,"Sy":16.7,"ry":1.84,"w2":"44","dmax":"M12","Um":62.3,"Ut":39.4},{"design":"180","w":18.8,"A":23.9,"Aweb":8.69,"h":180.0,"b":91.0,"s":5.3,"t":8.0,"r1":9.0,"c":17.0,"h2c":146.0,"Ix":1320.0,"Sx":146.0,"rx":7.42,"Iy":101.0,"Sy":22.2,"ry":2.05,"w2":"50","dmax":"M12","Um":69.8,"Ut":37.1},{"design":"200","w":22.4,"A":28.5,"Aweb":10.25,"h":200.0,"b":100.0,"s":5.6,"t":8.5,"r1":12.0,"c":20.5,"h2c":159.0,"Ix":1940.0,"Sx":194.0,"rx":8.26,"Iy":142.0,"Sy":28.5,"ry":2.24,"w2":"56","dmax":"M12","Um":76.8,"Ut":34.3},{"design":"220","w":26.2,"A":33.4,"Aweb":11.89,"h":220.0,"b":110.0,"s":5.9,"t":9.2,"r1":12.0,"c":21.2,"h2c":177.6,"Ix":2770.0,"Sx":252.0,"rx":9.11,"Iy":205.0,"Sy":37.3,"ry":2.48,"w2":"60","dmax":"M16","Um":84.8,"Ut":32.4},{"design":"240","w":30.7,"A":39.1,"Aweb":13.66,"h":240.0,"b":120.0,"s":6.2,"t":9.8,"r1":15.0,"c":24.8,"h2c":190.4,"Ix":3890.0,"Sx":324.0,"rx":9.97,"Iy":284.0,"Sy":47.3,"ry":2.69,"w2":"68","dmax":"M16","Um":92.2,"Ut":30.0},{"design":"270","w":36.1,"A":45.9,"Aweb":16.47,"h":270.0,"b":135.0,"s":6.6,"t":10.2,"r1":15.0,"c":25.2,"h2c":219.6,"Ix":5790.0,"Sx":429.0,"rx":11.2,"Iy":420.0,"Sy":62.2,"ry":3.02,"w2":"72","dmax":"M20","Um":104.0,"Ut":28.8},{"design":"300","w":42.2,"A":53.8,"Aweb":19.78,"h":300.0,"b":150.0,"s":7.1,"t":10.7,"r1":15.0,"c":25.7,"h2c":248.6,"Ix":8360.0,"Sx":557.0,"rx":12.5,"Iy":604.0,"Sy":80.5,"ry":3.35,"w2":"80","dmax":"M20","Um":116.0,"Ut":27.5},{"design":"330","w":49.1,"A":62.6,"Aweb":23.03,"h":330.0,"b":160.0,"s":7.5,"t":11.5,"r1":18.0,"c":29.5,"h2c":271.0,"Ix":11770.0,"Sx":713.0,"rx":13.7,"Iy":788.0,"Sy":98.5,"ry":3.55,"w2":"86","dmax":"M24","Um":125.0,"Ut":25.5},{"design":"360","w":57.1,"A":72.7,"Aweb":26.77,"h":360.0,"b":170.0,"s":8.0,"t":12.7,"r1":18.0,"c":30.7,"h2c":298.6,"Ix":16270.0,"Sx":904.0,"rx":15.0,"Iy":1040.0,"Sy":123.0,"ry":3.79,"w2":"90","dmax":"M24","Um":135.0,"Ut":23.6},{"design":"400","w":66.3,"A":84.5,"Aweb":32.08,"h":400.0,"b":180.0,"s":8.6,"t":13.5,"r1":21.0,"c":34.5,"h2c":331.0,"Ix":23130.0,"Sx":1160.0,"rx":16.5,"Iy":1320.0,"Sy":146.0,"ry":3.95,"w2":"96","dmax":"M27","Um":147.0,"Ut":22.2},{"design":"450","w":77.6,"A":98.8,"Aweb":39.56,"h":450.0,"b":190.0,"s":9.4,"t":14.6,"r1":21.0,"c":35.6,"h2c":378.8,"Ix":33740.0,"Sx":1500.0,"rx":18.5,"Iy":1680.0,"Sy":176.0,"ry":4.12,"w2":"106","dmax":"M27","Um":161.0,"Ut":20.7},{"design":"500","w":90.7,"A":116.0,"Aweb":47.74,"h":500.0,"b":200.0,"s":10.2,"t":16.0,"r1":21.0,"c":37.0,"h2c":426.0,"Ix":48200.0,"Sx":1930.0,"rx":20.4,"Iy":2140.0,"Sy":214.0,"ry":4.31,"w2":"110","dmax":"M27","Um":174.0,"Ut":19.2},{"design":"550","w":106.0,"A":134.0,"Aweb":57.23,"h":550.0,"b":210.0,"s":11.1,"t":17.2,"r1":24.0,"c":41.2,"h2c":467.6,"Ix":67120.0,"Sx":2440.0,"rx":22.3,"Iy":2670.0,"Sy":254.0,"ry":4.45,"w2":"120","dmax":"M27","Um":188.0,"Ut":17.7},{"design":"600","w":122.0,"A":156.0,"Aweb":67.44,"h":600.0,"b":220.0,"s":12.0,"t":19.0,"r1":24.0,"c":43.0,"h2c":514.0,"Ix":92080.0,"Sx":3070.0,"rx":24.3,"Iy":3390.0,"Sy":308.0,"ry":4.66,"w2":"120","dmax":"M27","Um":202.0,"Ut":16.6}]},"HEA":{"name":"H.E.A.","book_page":10,"pdf_page":20,"rows":[{"design":"100","w":16.7,"A":21.2,"Aweb":4.0,"h":96.0,"b":100.0,"s":5.0,"t":8.0,"r1":12.0,"c":20.0,"h2c":56.0,"Ix":349.0,"Sx":73.0,"rx":4.06,"Iy":134.0,"Sy":26.8,"ry":2.51,"w1":"56","w2":null,"dmax":"M12","Um":56.1,"Ut":33.6},{"design":"120","w":19.9,"A":25.3,"Aweb":4.9,"h":114.0,"b":120.0,"s":5.0,"t":8.0,"r1":12.0,"c":20.0,"h2c":74.0,"Ix":606.0,"Sx":106.0,"rx":4.89,"Iy":231.0,"Sy":38.5,"ry":3.02,"w1":"66","w2":null,"dmax":"M16","Um":67.7,"Ut":34.0},{"design":"140","w":24.7,"A":31.4,"Aweb":6.38,"h":133.0,"b":140.0,"s":5.5,"t":8.5,"r1":12.0,"c":21.0,"h2c":91.0,"Ix":1030.0,"Sx":155.0,"rx":5.73,"Iy":389.0,"Sy":55.6,"ry":3.52,"w1":"76","w2":null,"dmax":"M20","Um":79.4,"Ut":32.1},{"design":"160","w":30.4,"A":38.8,"Aweb":8.04,"h":152.0,"b":160.0,"s":6.0,"t":9.0,"r1":15.0,"c":24.0,"h2c":104.0,"Ix":1670.0,"Sx":220.0,"rx":6.57,"Iy":616.0,"Sy":76.9,"ry":3.98,"w1":"86","w2":null,"dmax":"M20","Um":90.6,"Ut":29.8},{"design":"180","w":35.5,"A":45.3,"Aweb":9.12,"h":171.0,"b":180.0,"s":6.0,"t":9.5,"r1":15.0,"c":25.0,"h2c":121.0,"Ix":2510.0,"Sx":294.0,"rx":7.45,"Iy":925.0,"Sy":103.0,"ry":4.52,"w1":"100","w2":null,"dmax":"M24","Um":102.0,"Ut":28.7},{"design":"200","w":42.3,"A":53.8,"Aweb":11.05,"h":190.0,"b":200.0,"s":6.5,"t":10.0,"r1":18.0,"c":28.0,"h2c":134.0,"Ix":3690.0,"Sx":389.0,"rx":8.28,"Iy":1340.0,"Sy":134.0,"ry":4.98,"w1":"110","w2":null,"dmax":"M24","Um":114.0,"Ut":26.9},{"design":"220","w":50.5,"A":64.3,"Aweb":13.16,"h":210.0,"b":220.0,"s":7.0,"t":11.0,"r1":18.0,"c":29.0,"h2c":152.0,"Ix":5410.0,"Sx":515.0,"rx":9.17,"Iy":1950.0,"Sy":178.0,"ry":5.51,"w1":"120","w2":null,"dmax":"M24","Um":126.0,"Ut":24.9},{"design":"240","w":60.3,"A":76.8,"Aweb":15.45,"h":230.0,"b":240.0,"s":7.5,"t":12.0,"r1":21.0,"c":33.0,"h2c":164.0,"Ix":7760.0,"Sx":675.0,"rx":10.1,"Iy":2770.0,"Sy":231.0,"ry":6.0,"w1":"90","w2":"40","dmax":"M24","Um":137.0,"Ut":22.7},{"design":"260","w":68.2,"A":86.8,"Aweb":16.88,"h":250.0,"b":260.0,"s":7.5,"t":12.5,"r1":24.0,"c":37.0,"h2c":176.0,"Ix":10450.0,"Sx":836.0,"rx":11.0,"Iy":3670.0,"Sy":282.0,"ry":6.5,"w1":"95","w2":"40","dmax":"M24","Um":148.0,"Ut":21.7},{"design":"280","w":76.4,"A":97.3,"Aweb":19.52,"h":270.0,"b":280.0,"s":8.0,"t":13.0,"r1":24.0,"c":37.0,"h2c":196.0,"Ix":13670.0,"Sx":1010.0,"rx":11.9,"Iy":4760.0,"Sy":340.0,"ry":7.0,"w1":"110","w2":"40","dmax":"M24","Um":160.0,"Ut":21.0},{"design":"300","w":88.3,"A":113.0,"Aweb":22.27,"h":290.0,"b":300.0,"s":8.5,"t":14.0,"r1":27.0,"c":41.0,"h2c":208.0,"Ix":18260.0,"Sx":1260.0,"rx":12.7,"Iy":6310.0,"Sy":421.0,"ry":7.49,"w1":"120","w2":"50","dmax":"M27","Um":172.0,"Ut":19.5},{"design":"320","w":97.6,"A":124.0,"Aweb":25.11,"h":310.0,"b":300.0,"s":9.0,"t":15.5,"r1":27.0,"c":43.0,"h2c":224.0,"Ix":22930.0,"Sx":1480.0,"rx":13.6,"Iy":6990.0,"Sy":466.0,"ry":7.49,"w1":"120","w2":"50","dmax":"M27","Um":176.0,"Ut":18.0},{"design":"340","w":105.0,"A":133.0,"Aweb":28.22,"h":330.0,"b":300.0,"s":9.5,"t":16.5,"r1":27.0,"c":44.0,"h2c":242.0,"Ix":27690.0,"Sx":1680.0,"rx":14.4,"Iy":7440.0,"Sy":496.0,"ry":7.46,"w1":"120","w2":"50","dmax":"M27","Um":179.0,"Ut":17.1},{"design":"360","w":112.0,"A":143.0,"Aweb":31.5,"h":350.0,"b":300.0,"s":10.0,"t":17.5,"r1":27.0,"c":45.0,"h2c":260.0,"Ix":33090.0,"Sx":1890.0,"rx":15.2,"Iy":7890.0,"Sy":526.0,"ry":7.43,"w1":"120","w2":"50","dmax":"M27","Um":183.0,"Ut":16.4},{"design":"400","w":125.0,"A":159.0,"Aweb":38.72,"h":390.0,"b":300.0,"s":11.0,"t":19.0,"r1":27.0,"c":46.0,"h2c":298.0,"Ix":45070.0,"Sx":2310.0,"rx":16.8,"Iy":8560.0,"Sy":571.0,"ry":7.34,"w1":"120","w2":"50","dmax":"M27","Um":191.0,"Ut":15.3},{"design":"450","w":140.0,"A":178.0,"Aweb":45.77,"h":440.0,"b":300.0,"s":11.5,"t":21.0,"r1":27.0,"c":48.0,"h2c":344.0,"Ix":63720.0,"Sx":2900.0,"rx":18.9,"Iy":9470.0,"Sy":631.0,"ry":7.29,"w1":"120","w2":"50","dmax":"M27","Um":201.0,"Ut":14.4},{"design":"500","w":155.0,"A":198.0,"Aweb":53.28,"h":490.0,"b":300.0,"s":12.0,"t":23.0,"r1":27.0,"c":50.0,"h2c":390.0,"Ix":86970.0,"Sx":3550.0,"rx":21.0,"Iy":10370.0,"Sy":691.0,"ry":7.24,"w1":"120","w2":"50","dmax":"M27","Um":211.0,"Ut":13.6},{"design":"550","w":166.0,"A":212.0,"Aweb":61.5,"h":540.0,"b":300.0,"s":12.5,"t":24.0,"r1":27.0,"c":51.0,"h2c":438.0,"Ix":111900.0,"Sx":4150.0,"rx":23.0,"Iy":10820.0,"Sy":721.0,"ry":7.15,"w1":"120","w2":"50","dmax":"M27","Um":221.0,"Ut":13.3},{"design":"600","w":178.0,"A":226.0,"Aweb":70.2,"h":590.0,"b":300.0,"s":13.0,"t":25.0,"r1":27.0,"c":52.0,"h2c":486.0,"Ix":141200.0,"Sx":4790.0,"rx":25.0,"Iy":11270.0,"Sy":751.0,"ry":7.05,"w1":"120","w2":"50","dmax":"M27","Um":231.0,"Ut":13.0},{"design":"650","w":190.0,"A":242.0,"Aweb":79.38,"h":640.0,"b":300.0,"s":13.5,"t":26.0,"r1":27.0,"c":53.0,"h2c":534.0,"Ix":175200.0,"Sx":5470.0,"rx":26.9,"Iy":11720.0,"Sy":782.0,"ry":6.97,"w1":"120","w2":"50","dmax":"M27","Um":241.0,"Ut":12.7},{"design":"700","w":204.0,"A":260.0,"Aweb":92.22,"h":690.0,"b":300.0,"s":14.5,"t":27.0,"r1":27.0,"c":54.0,"h2c":582.0,"Ix":215300.0,"Sx":6240.0,"rx":28.8,"Iy":12180.0,"Sy":812.0,"ry":6.84,"w1":"120","w2":"50","dmax":"M27","Um":250.0,"Ut":12.3},{"design":"800","w":224.0,"A":286.0,"Aweb":110.1,"h":790.0,"b":300.0,"s":15.0,"t":28.0,"r1":30.0,"c":58.0,"h2c":674.0,"Ix":303400.0,"Sx":7680.0,"rx":32.6,"Iy":12640.0,"Sy":843.0,"ry":6.65,"w1":"120","w2":"50","dmax":"M27","Um":270.0,"Ut":12.0},{"design":"900","w":252.0,"A":321.0,"Aweb":132.8,"h":890.0,"b":300.0,"s":16.0,"t":30.0,"r1":30.0,"c":60.0,"h2c":770.0,"Ix":422100.0,"Sx":9480.0,"rx":36.3,"Iy":13550.0,"Sy":903.0,"ry":6.5,"w1":"120","w2":"50","dmax":"M27","Um":290.0,"Ut":11.5},{"design":"1000","w":272.0,"A":347.0,"Aweb":153.12,"h":990.0,"b":300.0,"s":16.5,"t":31.0,"r1":30.0,"c":61.0,"h2c":868.0,"Ix":553800.0,"Sx":11190.0,"rx":40.0,"Iy":14000.0,"Sy":934.0,"ry":6.35,"w1":"120","w2":"50","dmax":"M27","Um":310.0,"Ut":11.4}]},"HEB":{"name":"H.E.B.","book_page":11,"pdf_page":21,"rows":[{"design":"100","w":20.4,"A":26.0,"Aweb":4.8,"h":100.0,"b":100.0,"s":6.0,"t":10.0,"r1":12.0,"c":22.0,"h2c":56.0,"Ix":450.0,"Sx":89.9,"rx":4.16,"Iy":167.0,"Sy":33.5,"ry":2.53,"w1":"56","w2":null,"dmax":"M12","Um":56.7,"Ut":27.8},{"design":"120","w":26.7,"A":34.0,"Aweb":6.37,"h":120.0,"b":120.0,"s":6.5,"t":11.0,"r1":12.0,"c":23.0,"h2c":74.0,"Ix":864.0,"Sx":144.0,"rx":5.04,"Iy":318.0,"Sy":52.9,"ry":3.06,"w1":"66","w2":null,"dmax":"M16","Um":68.6,"Ut":25.7},{"design":"140","w":33.7,"A":43.0,"Aweb":8.12,"h":140.0,"b":140.0,"s":7.0,"t":12.0,"r1":12.0,"c":24.0,"h2c":92.0,"Ix":1510.0,"Sx":216.0,"rx":5.93,"Iy":550.0,"Sy":78.5,"ry":3.58,"w1":"76","w2":null,"dmax":"M20","Um":80.5,"Ut":23.8},{"design":"160","w":42.6,"A":54.3,"Aweb":10.72,"h":160.0,"b":160.0,"s":8.0,"t":13.0,"r1":15.0,"c":28.0,"h2c":104.0,"Ix":2490.0,"Sx":311.0,"rx":6.78,"Iy":889.0,"Sy":111.0,"ry":4.05,"w1":"86","w2":null,"dmax":"M20","Um":91.8,"Ut":21.5},{"design":"180","w":51.2,"A":65.3,"Aweb":12.92,"h":180.0,"b":180.0,"s":8.5,"t":14.0,"r1":15.0,"c":29.0,"h2c":122.0,"Ix":3830.0,"Sx":426.0,"rx":7.66,"Iy":1360.0,"Sy":151.0,"ry":4.57,"w1":"100","w2":null,"dmax":"M24","Um":104.0,"Ut":20.3},{"design":"200","w":61.3,"A":78.1,"Aweb":15.3,"h":200.0,"b":200.0,"s":9.0,"t":15.0,"r1":18.0,"c":33.0,"h2c":134.0,"Ix":5700.0,"Sx":570.0,"rx":8.54,"Iy":2000.0,"Sy":200.0,"ry":5.07,"w1":"110","w2":null,"dmax":"M24","Um":115.0,"Ut":18.8},{"design":"220","w":71.5,"A":91.0,"Aweb":17.86,"h":220.0,"b":220.0,"s":9.5,"t":16.0,"r1":18.0,"c":34.0,"h2c":152.0,"Ix":8090.0,"Sx":736.0,"rx":9.43,"Iy":2840.0,"Sy":258.0,"ry":5.59,"w1":"120","w2":null,"dmax":"M24","Um":127.0,"Ut":17.8},{"design":"240","w":83.2,"A":106.0,"Aweb":20.6,"h":240.0,"b":240.0,"s":10.0,"t":17.0,"r1":21.0,"c":38.0,"h2c":164.0,"Ix":11260.0,"Sx":938.0,"rx":10.3,"Iy":3920.0,"Sy":327.0,"ry":6.08,"w1":"90","w2":"40","dmax":"M20","Um":138.0,"Ut":16.6},{"design":"260","w":93.0,"A":118.0,"Aweb":22.5,"h":260.0,"b":260.0,"s":10.0,"t":17.5,"r1":24.0,"c":41.5,"h2c":177.0,"Ix":14920.0,"Sx":1150.0,"rx":11.2,"Iy":5130.0,"Sy":395.0,"ry":6.58,"w1":"95","w2":"40","dmax":"M20","Um":150.0,"Ut":16.1},{"design":"280","w":103.0,"A":131.0,"Aweb":25.62,"h":280.0,"b":280.0,"s":10.5,"t":18.0,"r1":24.0,"c":42.0,"h2c":196.0,"Ix":19270.0,"Sx":1380.0,"rx":12.1,"Iy":6590.0,"Sy":471.0,"ry":7.09,"w1":"110","w2":"40","dmax":"M20","Um":162.0,"Ut":15.7},{"design":"300","w":117.0,"A":149.0,"Aweb":28.82,"h":300.0,"b":300.0,"s":11.0,"t":19.0,"r1":27.0,"c":46.0,"h2c":208.0,"Ix":25170.0,"Sx":1680.0,"rx":13.0,"Iy":8560.0,"Sy":571.0,"ry":7.58,"w1":"120","w2":"50","dmax":"M24","Um":173.0,"Ut":14.8},{"design":"320","w":127.0,"A":161.0,"Aweb":32.09,"h":320.0,"b":300.0,"s":11.5,"t":20.5,"r1":27.0,"c":47.5,"h2c":225.0,"Ix":30820.0,"Sx":1930.0,"rx":13.8,"Iy":9240.0,"Sy":616.0,"ry":7.57,"w1":"120","w2":"50","dmax":"M24","Um":177.0,"Ut":13.9},{"design":"340","w":134.0,"A":171.0,"Aweb":35.64,"h":340.0,"b":300.0,"s":12.0,"t":21.5,"r1":27.0,"c":48.5,"h2c":243.0,"Ix":36660.0,"Sx":2160.0,"rx":14.6,"Iy":9690.0,"Sy":646.0,"ry":7.53,"w1":"120","w2":"50","dmax":"M24","Um":181.0,"Ut":13.5},{"design":"360","w":142.0,"A":181.0,"Aweb":39.38,"h":360.0,"b":300.0,"s":12.5,"t":22.5,"r1":27.0,"c":49.5,"h2c":261.0,"Ix":43190.0,"Sx":2400.0,"rx":15.5,"Iy":10140.0,"Sy":676.0,"ry":7.49,"w1":"120","w2":"50","dmax":"M24","Um":185.0,"Ut":13.0},{"design":"400","w":155.0,"A":198.0,"Aweb":47.52,"h":400.0,"b":300.0,"s":13.5,"t":24.0,"r1":27.0,"c":51.0,"h2c":298.0,"Ix":57680.0,"Sx":2880.0,"rx":17.1,"Iy":10820.0,"Sy":721.0,"ry":7.4,"w1":"120","w2":"50","dmax":"M24","Um":193.0,"Ut":12.4},{"design":"450","w":171.0,"A":218.0,"Aweb":55.72,"h":450.0,"b":300.0,"s":14.0,"t":26.0,"r1":27.0,"c":53.0,"h2c":344.0,"Ix":79890.0,"Sx":3550.0,"rx":19.1,"Iy":11720.0,"Sy":781.0,"ry":7.33,"w1":"120","w2":"50","dmax":"M24","Um":203.0,"Ut":11.9},{"design":"500","w":187.0,"A":239.0,"Aweb":64.38,"h":500.0,"b":300.0,"s":14.5,"t":28.0,"r1":27.0,"c":55.0,"h2c":390.0,"Ix":107200.0,"Sx":4290.0,"rx":21.2,"Iy":12620.0,"Sy":842.0,"ry":7.27,"w1":"120","w2":"50","dmax":"M24","Um":212.0,"Ut":11.3},{"design":"550","w":199.0,"A":254.0,"Aweb":73.8,"h":550.0,"b":300.0,"s":15.0,"t":29.0,"r1":27.0,"c":56.0,"h2c":438.0,"Ix":136700.0,"Sx":4970.0,"rx":23.2,"Iy":13080.0,"Sy":872.0,"ry":7.17,"w1":"120","w2":"50","dmax":"M24","Um":222.0,"Ut":12.2},{"design":"600","w":212.0,"A":270.0,"Aweb":83.7,"h":600.0,"b":300.0,"s":15.5,"t":30.0,"r1":27.0,"c":57.0,"h2c":486.0,"Ix":171000.0,"Sx":5700.0,"rx":25.2,"Iy":13530.0,"Sy":902.0,"ry":7.08,"w1":"120","w2":"50","dmax":"M24","Um":232.0,"Ut":11.0},{"design":"650","w":225.0,"A":286.0,"Aweb":94.08,"h":650.0,"b":300.0,"s":16.0,"t":31.0,"r1":27.0,"c":58.0,"h2c":534.0,"Ix":210600.0,"Sx":6480.0,"rx":27.1,"Iy":13980.0,"Sy":932.0,"ry":6.99,"w1":"120","w2":"50","dmax":"M24","Um":242.0,"Ut":10.8},{"design":"700","w":241.0,"A":306.0,"Aweb":108.1,"h":700.0,"b":300.0,"s":17.0,"t":32.0,"r1":27.0,"c":59.0,"h2c":582.0,"Ix":256900.0,"Sx":7340.0,"rx":29.0,"Iy":14440.0,"Sy":963.0,"ry":6.87,"w1":"120","w2":"50","dmax":"M24","Um":252.0,"Ut":10.5},{"design":"800","w":262.0,"A":334.0,"Aweb":128.5,"h":800.0,"b":300.0,"s":17.5,"t":33.0,"r1":30.0,"c":63.0,"h2c":674.0,"Ix":359100.0,"Sx":9890.0,"rx":32.8,"Iy":14900.0,"Sy":994.0,"ry":6.68,"w1":"120","w2":"50","dmax":"M24","Um":271.0,"Ut":10.4},{"design":"900","w":291.0,"A":371.0,"Aweb":153.6,"h":900.0,"b":300.0,"s":18.5,"t":35.0,"r1":30.0,"c":65.0,"h2c":770.0,"Ix":494100.0,"Sx":10980.0,"rx":36.5,"Iy":15820.0,"Sy":1050.0,"ry":6.53,"w1":"120","w2":"50","dmax":"M24","Um":291.0,"Ut":10.0},{"design":"1000","w":314.0,"A":400.0,"Aweb":176.3,"h":1000.0,"b":300.0,"s":19.0,"t":36.0,"r1":30.0,"c":66.0,"h2c":868.0,"Ix":644700.0,"Sx":12890.0,"rx":40.1,"Iy":16280.0,"Sy":1090.0,"ry":6.38,"w1":"120","w2":"50","dmax":"M24","Um":311.0,"Ut":9.9}]},"UPN":{"name":"U.P.N.","book_page":7,"pdf_page":17,"rows":[{"design":"30x15","w":1.74,"A":2.21,"Aweb":0.84,"h":30.0,"b":15.0,"s":4.0,"t":4.5,"c":9.0,"h2c":12.0,"ey":0.52,"Xm":0.74,"Ix":2.53,"Sx":1.69,"rx":1.07,"Iy":0.38,"Sy":0.39,"ry":0.42,"W":null,"dmax":null,"Um":7.14,"Ut":41.0},{"design":"30","w":4.27,"A":5.44,"Aweb":0.8,"h":30.0,"b":33.0,"s":5.0,"t":7.0,"c":14.5,"h2c":1.0,"ey":1.31,"Xm":2.22,"Ix":6.39,"Sx":4.26,"rx":1.08,"Iy":5.33,"Sy":2.68,"ry":0.99,"W":null,"dmax":null,"Um":17.4,"Ut":40.74},{"design":"40x20","w":2.87,"A":3.66,"Aweb":1.45,"h":40.0,"b":20.0,"s":5.0,"t":5.5,"c":11.0,"h2c":18.0,"ey":0.67,"Xm":1.01,"Ix":7.58,"Sx":3.79,"rx":1.44,"Iy":1.14,"Sy":0.86,"ry":0.56,"W":null,"dmax":null,"Um":13.71,"Ut":47.77},{"design":"40","w":4.87,"A":6.21,"Aweb":1.3,"h":40.0,"b":35.0,"s":5.0,"t":7.0,"c":14.5,"h2c":11.0,"ey":1.33,"Xm":2.32,"Ix":14.1,"Sx":7.05,"rx":1.5,"Iy":6.68,"Sy":3.08,"ry":1.04,"W":null,"dmax":null,"Um":19.47,"Ut":40.0},{"design":"50x25","w":3.86,"A":4.92,"Aweb":1.9,"h":50.0,"b":25.0,"s":5.0,"t":6.0,"c":12.5,"h2c":25.0,"ey":0.81,"Xm":1.34,"Ix":16.6,"Sx":6.73,"rx":1.85,"Iy":2.49,"Sy":1.48,"ry":0.71,"W":null,"dmax":null,"Um":17.52,"Ut":45.4},{"design":"50","w":5.59,"A":7.12,"Aweb":1.8,"h":50.0,"b":38.0,"s":5.0,"t":7.0,"c":15.0,"h2c":20.0,"ey":1.37,"Xm":2.47,"Ix":26.4,"Sx":10.6,"rx":1.92,"Iy":9.12,"Sy":3.75,"ry":1.13,"W":null,"dmax":null,"Um":22.4,"Ut":40.06},{"design":"60","w":5.07,"A":6.46,"Aweb":2.88,"h":60.0,"b":30.0,"s":6.0,"t":6.0,"c":12.5,"h2c":35.0,"ey":0.91,"Xm":1.5,"Ix":31.6,"Sx":10.5,"rx":2.21,"Iy":4.51,"Sy":2.16,"ry":0.84,"W":null,"dmax":null,"Um":21.32,"Ut":42.06},{"design":"65","w":7.09,"A":9.03,"Aweb":2.75,"h":65.0,"b":42.0,"s":5.5,"t":7.5,"c":16.0,"h2c":33.0,"ey":1.42,"Xm":2.6,"Ix":57.5,"Sx":17.7,"rx":2.52,"Iy":14.1,"Sy":5.07,"ry":1.25,"W":"22","dmax":"M10","Um":27.3,"Ut":38.5},{"design":"70","w":6.73,"A":8.57,"Aweb":3.42,"h":70.0,"b":40.0,"s":6.0,"t":6.5,"c":16.0,"h2c":38.0,"ey":1.42,"Xm":2.2,"Ix":61.1,"Sx":17.5,"rx":2.67,"Iy":11.4,"Sy":4.1,"ry":1.15,"W":"22","dmax":"M10","Um":26.67,"Ut":39.64},{"design":"80","w":8.64,"A":11.0,"Aweb":3.84,"h":80.0,"b":45.0,"s":6.0,"t":8.0,"c":17.0,"h2c":47.0,"ey":1.45,"Xm":2.67,"Ix":106.0,"Sx":26.5,"rx":3.1,"Iy":19.4,"Sy":6.36,"ry":1.33,"W":"25","dmax":"M12","Um":31.2,"Ut":36.1},{"design":"100","w":10.6,"A":13.5,"Aweb":4.98,"h":100.0,"b":50.0,"s":6.0,"t":8.5,"c":18.0,"h2c":64.0,"ey":1.55,"Xm":2.93,"Ix":206.0,"Sx":41.2,"rx":3.91,"Iy":29.3,"Sy":8.49,"ry":1.47,"W":"30","dmax":"M12","Um":37.2,"Ut":35.1},{"design":"120","w":13.4,"A":17.0,"Aweb":7.14,"h":120.0,"b":55.0,"s":7.0,"t":9.0,"c":19.0,"h2c":82.0,"ey":1.6,"Xm":3.03,"Ix":364.0,"Sx":60.7,"rx":4.62,"Iy":43.2,"Sy":11.1,"ry":1.59,"W":"30","dmax":"M16","Um":43.4,"Ut":32.4},{"design":"140","w":16.0,"A":20.4,"Aweb":8.4,"h":140.0,"b":60.0,"s":7.0,"t":10.0,"c":21.0,"h2c":97.0,"ey":1.75,"Xm":3.37,"Ix":605.0,"Sx":86.4,"rx":5.45,"Iy":62.7,"Sy":14.8,"ry":1.75,"W":"35","dmax":"M16","Um":48.9,"Ut":30.6},{"design":"160","w":18.8,"A":24.0,"Aweb":10.43,"h":160.0,"b":65.0,"s":7.5,"t":10.5,"c":22.5,"h2c":116.0,"ey":1.84,"Xm":3.56,"Ix":925.0,"Sx":116.0,"rx":6.21,"Iy":85.3,"Sy":18.3,"ry":1.89,"W":"35","dmax":"M20","Um":54.6,"Ut":29.0},{"design":"180","w":22.0,"A":28.0,"Aweb":12.64,"h":180.0,"b":70.0,"s":8.0,"t":11.0,"c":23.5,"h2c":133.0,"ey":1.92,"Xm":3.75,"Ix":1350.0,"Sx":150.0,"rx":6.95,"Iy":114.0,"Sy":22.4,"ry":2.02,"W":"40","dmax":"M20","Um":61.1,"Ut":37.8},{"design":"200","w":25.3,"A":32.2,"Aweb":15.05,"h":200.0,"b":75.0,"s":8.5,"t":11.5,"c":24.5,"h2c":151.0,"ey":2.01,"Xm":3.94,"Ix":1910.0,"Sx":191.0,"rx":7.7,"Iy":148.0,"Sy":27.0,"ry":2.14,"W":"40","dmax":"M20","Um":66.1,"Ut":26.1},{"design":"220","w":29.4,"A":37.4,"Aweb":17.55,"h":220.0,"b":80.0,"s":9.0,"t":12.5,"c":26.5,"h2c":166.0,"ey":2.14,"Xm":4.2,"Ix":2690.0,"Sx":245.0,"rx":8.48,"Iy":197.0,"Sy":33.6,"ry":2.3,"W":"45","dmax":"M20","Um":71.8,"Ut":24.4},{"design":"240","w":33.2,"A":42.3,"Aweb":20.33,"h":240.0,"b":85.0,"s":9.5,"t":13.0,"c":28.0,"h2c":185.0,"ey":2.23,"Xm":4.39,"Ix":3600.0,"Sx":300.0,"rx":9.22,"Iy":248.0,"Sy":39.6,"ry":2.42,"W":"45","dmax":"M24","Um":77.5,"Ut":23.3},{"design":"260","w":37.9,"A":48.3,"Aweb":23.2,"h":260.0,"b":90.0,"s":10.0,"t":14.0,"c":30.0,"h2c":201.0,"ey":2.36,"Xm":4.66,"Ix":4820.0,"Sx":371.0,"rx":9.99,"Iy":317.0,"Sy":47.7,"ry":2.56,"W":"50","dmax":"M24","Um":83.4,"Ut":22.0},{"design":"280","w":41.8,"A":53.3,"Aweb":25.0,"h":280.0,"b":95.0,"s":10.0,"t":15.0,"c":32.0,"h2c":213.0,"ey":2.53,"Xm":5.02,"Ix":6280.0,"Sx":448.0,"rx":10.9,"Iy":399.0,"Sy":57.2,"ry":2.74,"W":"50","dmax":"M24","Um":89.0,"Ut":21.0},{"design":"300","w":46.2,"A":58.8,"Aweb":26.8,"h":300.0,"b":100.0,"s":10.0,"t":16.0,"c":34.0,"h2c":232.0,"ey":2.7,"Xm":5.41,"Ix":8030.0,"Sx":535.0,"rx":11.7,"Iy":495.0,"Sy":67.8,"ry":2.9,"W":"55","dmax":"M27","Um":95.0,"Ut":20.6},{"design":"320","w":59.5,"A":75.8,"Aweb":39.9,"h":320.0,"b":100.0,"s":14.0,"t":17.5,"c":37.0,"h2c":247.0,"ey":2.6,"Xm":4.82,"Ix":10870.0,"Sx":679.0,"rx":12.1,"Iy":597.0,"Sy":80.6,"ry":2.81,"W":"58","dmax":"M27","Um":98.2,"Ut":16.5},{"design":"350","w":60.6,"A":77.3,"Aweb":44.52,"h":350.0,"b":100.0,"s":14.0,"t":16.0,"c":34.0,"h2c":283.0,"ey":2.4,"Xm":4.45,"Ix":12840.0,"Sx":734.0,"rx":12.9,"Iy":570.0,"Sy":75.0,"ry":2.72,"W":"58","dmax":"M27","Um":105.0,"Ut":17.3},{"design":"380","w":63.1,"A":80.4,"Aweb":46.98,"h":380.0,"b":102.0,"s":13.5,"t":16.0,"c":33.5,"h2c":313.0,"ey":2.38,"Xm":4.58,"Ix":15760.0,"Sx":829.0,"rx":14.0,"Iy":615.0,"Sy":78.7,"ry":2.77,"W":"60","dmax":"M27","Um":111.0,"Ut":17.7},{"design":"400","w":71.8,"A":91.5,"Aweb":50.96,"h":400.0,"b":110.0,"s":14.0,"t":18.0,"c":38.0,"h2c":325.0,"ey":2.65,"Xm":5.11,"Ix":20350.0,"Sx":1020.0,"rx":14.9,"Iy":846.0,"Sy":102.0,"ry":3.04,"W":"60","dmax":"M27","Um":118.0,"Ut":16.5}]}};
 /* ---------- persistence ---------- */
 const KEY = "craftmud.v1";
 function save(){
@@ -584,6 +628,152 @@ function generateBoq(){
   save(); renderBoq();
 }
 
+/* ---------- BBS ---------- */
+const SHAPES = {
+  straight:{label:"مستقيم"},
+  L:{label:"زاوية L"},
+  U:{label:"حرف U"},
+  stirrup:{label:"كانة مغلقة"},
+  crank:{label:"مكسور 45°"}
+};
+function bbsCfg(){
+  const g = id => { const el=$(id); return el ? n(el.value) : 0; };
+  const cov = $("b-cover") ? g("b-cover") : 25;
+  return {ded: g("b-ded") || 2, hook: g("b-hook") || 10, cover: isFinite(cov) ? cov : 25};
+}
+function shapeDims(b){ b.p = b.p || {}; return b.p; }
+function bbsCalc(b){
+  const c = bbsCfg(), d = n(b.dia), P = shapeDims(b), sh = b.shape || "straight";
+  const dedMM = c.ded * d, hookMM = c.hook * d;
+  let mm = 0, formula = "", count = n(b.count);
+  if(sh === "straight"){ mm = n(P.a) || n(b.len)*1000; formula = `L = A = ${f0(mm)} مم`; }
+  else if(sh === "L"){ mm = n(P.a) + n(P.b) - dedMM; formula = `L = ${f0(P.a)} + ${f0(P.b)} − ${f2(c.ded)}×${f0(d)} = ${f0(mm)} مم`; }
+  else if(sh === "U"){ mm = n(P.a) + n(P.b) + n(P.c) - 2*dedMM; formula = `L = ${f0(P.a)} + ${f0(P.b)} + ${f0(P.c)} − 2×${f2(c.ded)}×${f0(d)} = ${f0(mm)} مم`; }
+  else if(sh === "crank"){ mm = n(P.a) + n(P.b) + 0.414*n(P.h); formula = `L = ${f0(P.a)} + ${f0(P.b)} + 0.414×${f0(P.h)} = ${f0(mm)} مم`; }
+  else if(sh === "stirrup"){
+    const inner = (n(P.b) - 2*c.cover) + (n(P.h) - 2*c.cover);
+    mm = 2*inner + 2*hookMM;
+    const clear = Math.max(0, n(P.a) - 2*c.cover), sp = n(P.sp) || 200;
+    count = Math.ceil(clear / sp) + 1;
+    formula = `العدد = ⌈(${f0(P.a)} − 2×${f0(c.cover)}) ÷ ${f0(sp)}⌉ + 1 = ${count} ; L = 2×((${f0(P.b)}−2×${f0(c.cover)}) + (${f0(P.h)}−2×${f0(c.cover)})) + 2×${f2(c.hook)}×${f0(d)} = ${f0(mm)} مم`;
+  }
+  return {mm, m: mm/1000, count, formula};
+}
+function applyShape(b){
+  const r = bbsCalc(b);
+  b.len = +r.m.toFixed(3);
+  if((b.shape||"straight") === "stirrup") b.count = r.count;
+  return r;
+}
+function svgShape(sh){
+  const st = 'fill="none" stroke="#0f6b63" stroke-width="2.2" stroke-linecap="round"';
+  if(sh==="straight") return `<svg viewBox="0 0 60 40" width="58" height="32"><line x1="6" y1="20" x2="54" y2="20" ${st}/></svg>`;
+  if(sh==="L") return `<svg viewBox="0 0 60 40" width="58" height="32"><polyline points="8,8 8,32 52,32" ${st}/></svg>`;
+  if(sh==="U") return `<svg viewBox="0 0 60 40" width="58" height="32"><polyline points="8,6 8,32 52,32 52,6" ${st}/></svg>`;
+  if(sh==="stirrup") return `<svg viewBox="0 0 60 40" width="58" height="32"><rect x="10" y="7" width="40" height="26" ${st}/></svg>`;
+  return `<svg viewBox="0 0 60 40" width="58" height="32"><polyline points="6,30 20,30 30,12 40,30 54,30" ${st}/></svg>`;
+}
+function renderBBS(){
+  const tb = $("tbBbs"); if(!tb) return;
+  tb.innerHTML = S.bars.map(b=>{
+    const sh = b.shape || "straight", P = shapeDims(b), r = bbsCalc(b);
+    const fld = (k,ph)=>`<input type="number" step="10" style="width:74px;display:inline-block;margin:0 3px 3px 0" data-bbs="${b.id}" data-field="${k}" value="${n(P[k])||""}" placeholder="${ph}">`;
+    let dims = "";
+    if(sh==="straight") dims = fld("a","A");
+    else if(sh==="L") dims = fld("a","A")+fld("b","B");
+    else if(sh==="U") dims = fld("a","A")+fld("b","B")+fld("c","C");
+    else if(sh==="crank") dims = fld("a","A")+fld("b","B")+fld("h","H");
+    else dims = fld("b","b")+fld("h","h")+fld("sp","sp")+fld("a","طول العنصر");
+    return `<tr data-id="${b.id}">
+      <td><select data-bbs="${b.id}" data-field="shape">${Object.entries(SHAPES).map(([k,v])=>`<option value="${k}"${sh===k?" selected":""}>${v.label}</option>`).join("")}</select><div>${svgShape(sh)}</div></td>
+      <td>${dims}</td>
+      <td><select data-bbs="${b.id}" data-field="dia">${DIAS.map(d=>`<option value="${d}"${n(b.dia)===d?" selected":""}>${d}</option>`).join("")}</select></td>
+      <td class="num">${sh==="stirrup"?r.count:b.count}</td>
+      <td class="num">${f3(r.m)}</td>
+      <td class="hint" style="font-size:11px">${esc(r.formula)}</td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="6" class="hint">أضف بنود حديد من صفحة «حديد التسليح».</td></tr>`;
+  const byD = {};
+  S.bars.forEach(b=>{ const r = bbsCalc(b), d = n(b.dia); const cnt = (b.shape==="stirrup")?r.count:n(b.count);
+    byD[d] = byD[d] || {n:0,len:0,kg:0}; byD[d].n += cnt; byD[d].len += cnt*r.m; byD[d].kg += cnt*r.m*WEIGHT(d); });
+  $("tbBbsSum").innerHTML = Object.keys(byD).map(Number).sort((a,b)=>a-b).map(d=>`<tr><td>${d}</td><td class="num">${f0(byD[d].n)}</td><td class="num">${f2(byD[d].len)}</td><td class="num">${f2(byD[d].kg)}</td></tr>`).join("") || `<tr><td colspan="4" class="hint">—</td></tr>`;
+}
+function bindBBS(){
+  document.addEventListener("input", e=>{
+    const el = e.target, id = el.dataset && el.dataset.bbs; if(!id) return;
+    const b = S.bars.find(x=>x.id===id); if(!b) return;
+    const f = el.dataset.field; if(f === "shape") return;
+    if(f === "dia"){ b.dia = n(el.value); } else { shapeDims(b)[f] = n(el.value); }
+    applyShape(b); save(); renderBBS(); renderSteel(); renderCutting();
+  });
+  document.addEventListener("change", e=>{
+    const el = e.target, id = el.dataset && el.dataset.bbs; if(!id) return;
+    const b = S.bars.find(x=>x.id===id); if(!b) return;
+    if(el.dataset.field === "shape"){
+      b.shape = el.value; const P = shapeDims(b);
+      if(b.shape === "stirrup"){ P.b = P.b || 300; P.h = P.h || 600; P.sp = P.sp || 200; P.a = P.a || 5000; }
+      else if(b.shape === "straight"){ P.a = P.a || Math.round(n(b.len)*1000); }
+      else { P.a = P.a || 1000; P.b = P.b || 1000; P.c = P.c || 500; P.h = P.h || 300; }
+      applyShape(b); save(); renderBBS(); renderSteel(); renderCutting();
+    }
+    if(el.dataset.field === "dia"){ b.dia = n(el.value); applyShape(b); save(); renderBBS(); renderSteel(); renderCutting(); }
+  });
+  ["b-ded","b-hook","b-cover"].forEach(id=>{ const el=$(id); if(el) el.addEventListener("input", ()=>{ S.bars.forEach(applyShape); save(); renderBBS(); renderSteel(); renderCutting(); }); });
+}
+
+/* ---------- Sections ---------- */
+function renderSections(){
+  const famSel = $("sec-fam"); if(!famSel) return;
+  if(famSel.options.length <= 1){
+    Object.keys(SECTIONS).forEach(f=>{ const o=document.createElement("option"); o.value=f; o.textContent=`${f} — صفحة ${SECTIONS[f].book_page}`; famSel.appendChild(o); });
+  }
+  const q = ($("sec-q").value||"").trim().toLowerCase(), fam = famSel.value;
+  const rows = [];
+  Object.keys(SECTIONS).forEach(f=>{
+    if(fam && f!==fam) return;
+    SECTIONS[f].rows.forEach(r=>{
+      const label = `${f} ${r.design}`;
+      if(q && !(label.toLowerCase().includes(q) || String(r.design).includes(q))) return;
+      rows.push({f, r, label});
+    });
+  });
+  $("tbSec").innerHTML = rows.map(({f,r,label})=>`<tr>
+    <td><b>${esc(label)}</b></td><td class="num">${f2(r.w)}</td><td class="num">${f2(r.A)}</td>
+    <td class="num">${f0(r.h)}</td><td class="num">${f0(r.b)}</td><td class="num">${f2(r.s)}</td><td class="num">${f2(r.t)}</td>
+    <td class="num">${f0(r.Ix)}</td><td class="num">${f2(r.Sx)}</td><td class="num">${f2(r.rx)}</td>
+    <td class="num">${f0(r.Iy)}</td><td class="num">${f2(r.Sy)}</td><td class="num">${f2(r.ry)}</td>
+    <td><button data-sec="${f}|${r.design}">تفاصيل</button></td></tr>`).join("") || `<tr><td colspan="14" class="hint">لا نتائج.</td></tr>`;
+  $("secNote").textContent = `${rows.length} قطاع — المصدر: TABLES FOR STEEL CONSTRUCTIONS, Prof. Dr. Moustafa Korashy, 2001 — ${Object.keys(SECTIONS).map(f=>f+" ص"+SECTIONS[f].book_page).join(" · ")}`;
+}
+function secDetail(f, design){
+  const r = SECTIONS[f].rows.find(x=>x.design===design); if(!r) return;
+  const box = $("secDetail");
+  const fields = [["الوزن كجم/م","w"],["المساحة سم²","A"],["مساحة الساق سم²","Aweb"],["h مم","h"],["b مم","b"],
+    ["tw مم","s"],["tf مم","t"],["r1 مم","r1"],["c مم","c"],["h−2c مم","h2c"],["Ix سم⁴","Ix"],["Sx سم³","Sx"],
+    ["rx سم","rx"],["Iy سم⁴","Iy"],["Sy سم³","Sy"],["ry سم","ry"],["Um","Um"],["Ut","Ut"]];
+  const desc = `${f} ${design} — ${f2(r.w)} كجم/م — ${f2(r.A)} سم² — Ix=${f0(r.Ix)} سم⁴، Sx=${f2(r.Sx)} سم³`;
+  box.style.display = "block";
+  box.innerHTML = `<h2>${esc(f)} ${esc(design)}</h2>
+    <div class="grid">${fields.filter(x=>r[x[1]]!=null).map(([lab,k])=>`<label class="f">${lab}<input readonly value="${f2(r[k])}"></label>`).join("")}</div>
+    <div class="totbar"><button id="secCopy" class="primary">نسخ وصف البند</button>
+      <span class="hint">المصدر: Korashy 2001، صفحة ${SECTIONS[f].book_page} (PDF ص ${SECTIONS[f].pdf_page})</span></div>`;
+  $("secCopy").onclick = ()=>{
+    const txt = `${desc} — المصدر: TABLES FOR STEEL CONSTRUCTIONS, Korashy 2001, ص ${SECTIONS[f].book_page}`;
+    if(navigator.clipboard) navigator.clipboard.writeText(txt);
+    $("secCopy").textContent = "تم النسخ";
+    setTimeout(()=>{ $("secCopy").textContent = "نسخ وصف البند"; }, 1500);
+  };
+}
+function bindSections(){
+  const q=$("sec-q"), f=$("sec-fam");
+  if(q) q.addEventListener("input", renderSections);
+  if(f) f.addEventListener("change", renderSections);
+  document.addEventListener("click", e=>{
+    const d = e.target.dataset || {};
+    if(d.sec){ const parts = d.sec.split("|"); secDetail(parts[0], parts[1]); }
+  });
+}
+
 /* ---------- print ---------- */
 function dmy(v){
   if(!v) return "";
@@ -704,7 +894,973 @@ function buildPrint(){
     </div>
   </div>`;
 
-  $("printArea").innerHTML = cover + summary + boqSheet;
+  const bbsRows = S.bars.map(b=>{ const r = bbsCalc(b), sh = b.shape||"straight";
+    const cnt = sh==="stirrup" ? r.count : n(b.count);
+    return {b, r, sh, cnt}; });
+  const PER = 9;
+  const bbsSheets = [];
+  for(let i=0;i<bbsRows.length;i+=PER){
+    const chunk = bbsRows.slice(i,i+PER);
+    bbsSheets.push(`<div class="sheet land">
+      ${head("جدول تفريد الحديد")}
+      <h3 class="ptitle">${esc(m.project||"مقايسة")} — جدول تفريد الحديد (BBS)</h3>
+      <table class="pbbs">
+        <thead><tr><th style="width:4%">م</th><th style="width:12%">المارك</th><th style="width:11%">العنصر</th>
+          <th style="width:5%">القطر</th><th style="width:7%">الشكل</th><th style="width:5%">العدد</th>
+          <th style="width:7%">طول القص م</th><th style="width:7%">الطول الكلي م</th><th style="width:6%">وزن/م</th>
+          <th style="width:7%">الوزن كجم</th><th>المعادلة</th></tr></thead>
+        <tbody>${chunk.map((x,k)=>`<tr>
+          <td>${i+k+1}</td><td>${esc(x.b.mark||"")}</td><td>${esc(x.b.elem||"")}</td>
+          <td>${f0(x.b.dia)}</td><td>${svgShape(x.sh)}</td><td>${x.cnt}</td>
+          <td>${f3(x.r.m)}</td><td>${f2(x.cnt*x.r.m)}</td><td>${f3(WEIGHT(n(x.b.dia)))}</td>
+          <td>${f2(x.cnt*x.r.m*WEIGHT(n(x.b.dia)))}</td><td class="small">${esc(x.r.formula)}</td></tr>`).join("")}</tbody>
+      </table>
+      <p class="small" style="margin-top:3mm">خصم الثنية ${f2(bbsCfg().ded)}×القطر، خطاف الكانة ${f2(bbsCfg().hook)}×القطر، الغطاء ${f0(bbsCfg().cover)} مم. المصدر: BS 8666 لمعادلات الأشكال (خصم الثنية = 0.5r + d لكل ثنية 90°، ويساوي 2d عند r = 2d)، والغطاء من ECP 203 (جدول 5-2).</p>
+    </div>`);
+  }
+  $("printArea").innerHTML = cover + summary + boqSheet + bbsSheets.join("");
+  const sheets = $("printArea").querySelectorAll(".sheet");
+  sheets.forEach((sh,i)=>{
+    const f = document.createElement("div");
+    f.className = "pfoot";
+    f.textContent = `صفحة ${i+1} من ${sheets.length}`;
+    sh.appendChild(f);
+  });
+}
+
+/* ---------- file save / open ---------- */
+function saveFile(){
+  const blob = new Blob([JSON.stringify(S,null,2)],{type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `craftmud-${(S.meta.code||"project").replace(/[^\w\-]+/g,"_")}.json`;
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Craft MUD | حصر كميات ومقايسة</title>
+<style>
+:root{
+  --ink:#1b2733; --muted:#5b6b7c; --line:#d7dee6; --bg:#f4f6f9; --card:#fff;
+  --brand:#0f6b63; --brand2:#e6f2f0; --warn:#8a4b00; --warnbg:#fff4e0;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:"Segoe UI","Tahoma",Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.7}
+header.top{background:var(--card);border-bottom:1px solid var(--line);padding:10px 18px;display:flex;gap:14px;align-items:center;position:sticky;top:0;z-index:5}
+header.top h1{font-size:19px;margin:0;font-weight:700}
+header.top .sub{color:var(--muted);font-size:12.5px}
+header.top .spacer{flex:1}
+button{font-family:inherit;font-size:14px;padding:7px 13px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;cursor:pointer}
+button:hover{border-color:var(--brand)}
+button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+button.ghost{background:transparent}
+nav.tabs{display:flex;gap:6px;padding:8px 18px;background:var(--card);border-bottom:1px solid var(--line);flex-wrap:wrap;position:sticky;top:56px;z-index:4}
+nav.tabs button{border-radius:20px;padding:6px 15px;border:1px solid transparent;background:transparent;color:var(--muted)}
+nav.tabs button.on{background:var(--brand2);color:var(--brand);border-color:#cfe4e1;font-weight:600}
+main{padding:16px 18px 60px;max-width:1180px;margin:0 auto}
+section.pane{display:none}
+section.pane.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+.card h2{font-size:16px;margin:0 0 10px}
+.card h3{font-size:14px;margin:14px 0 6px;color:var(--muted);font-weight:600}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--muted)}
+input,select,textarea{font-family:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid #bfe0dc;border-color:var(--brand)}
+table{width:100%;border-collapse:collapse;font-size:13.5px;background:#fff}
+th,td{border:1px solid var(--line);padding:5px 7px;text-align:right;vertical-align:middle}
+th{background:#eef2f6;font-weight:600;font-size:12.5px;color:#33465a}
+td input,td select{padding:4px 6px;font-size:13px;border-radius:5px}
+td.num{font-variant-numeric:tabular-nums}
+tfoot td{background:#f7f9fb;font-weight:600}
+.row-del{border:none;background:transparent;color:#a33;cursor:pointer;font-size:15px;padding:0 4px}
+.hint{color:var(--muted);font-size:12.5px;margin:6px 0 0}
+.note{background:var(--warnbg);border:1px solid #f0dcb4;color:var(--warn);padding:8px 11px;border-radius:9px;font-size:12.5px;margin:8px 0}
+.totbar{display:flex;gap:16px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:10px;font-size:14px}
+.totbar b{font-size:16px}
+.pill{display:inline-block;background:var(--brand2);color:var(--brand);border-radius:20px;padding:2px 10px;font-size:12px}
+/* print */
+#printArea{display:none}
+@media print{
+  body{background:#fff;font-size:11pt}
+  header.top,nav.tabs,main{display:none !important}
+  #printArea{display:block !important}
+  @page{size:A4;margin:14mm 12mm}
+  @page land{size:A4 landscape;margin:12mm 10mm}
+  .sheet{page-break-after:always}
+  .sheet:last-child{page-break-after:auto}
+  table{font-size:9pt}
+  th,td{border:1px solid #666;padding:2px 4px}
+  th{background:#eee !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .p-cover{text-align:center;padding-top:40mm}
+  .p-cover h1{font-size:26pt;margin:0 0 6mm}
+  .p-cover h2{font-size:15pt;font-weight:600;margin:0 0 18mm}
+  .p-cover table{width:70%;margin:0 auto;font-size:11pt}
+  .p-cover td{border:1px solid #666;padding:6px 8px;text-align:right}
+  .sign{display:flex;gap:6mm;margin-top:8mm;page-break-inside:avoid}
+  .sign div{flex:1;border:1px solid #666;height:16mm;padding:3px;font-size:9.5pt;text-align:center}
+  .ptitle{font-size:13pt;font-weight:700;margin:0 0 3mm}
+  .small{font-size:8.5pt;color:#444}
+  thead{display:table-header-group}
+  tr{page-break-inside:avoid}
+  .phead{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid #333;padding-bottom:2mm;margin-bottom:4mm;font-size:9pt;gap:6mm}
+  .phead .ph-c{text-align:center;flex:1}
+  .phead .ph-r,.phead .ph-l{min-width:38mm;color:#333}
+  .brandline{font-size:12pt;letter-spacing:2px;color:#0f6b63;margin-bottom:8mm}
+  .pboq{width:100%;table-layout:fixed}
+  .pboq td.desc{text-align:right;line-height:1.5;white-space:normal;word-break:break-word}
+  tr.psec td{font-weight:700;background:#e8e8e8 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  tr.ptot td{font-weight:700;background:#f2f2f2 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pboq thead tr.sub th{background:#f7f7f7 !important;font-weight:600}
+  .ptotals{width:64%;margin:4mm auto 0 auto;table-layout:fixed}
+  .pend{page-break-inside:avoid}
+  .ptotals td{padding:2mm 3mm}
+  .words{font-weight:700;margin:3mm 0 0;text-align:center;font-size:10pt}
+  .grid2{width:100%}
+  .sheet.land{page:land}
+  .pbbs{width:100%;table-layout:fixed}
+  .pbbs td{vertical-align:middle}
+  .pfoot{position:fixed;bottom:6mm;left:0;right:0;text-align:center;font-size:8.5pt;color:#555}
+  .p-cover .brandline{text-align:center}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Craft MUD</h1>
+    <div class="sub">حصر كميات ومقايسة أعمال · نسخة أولى</div>
+  </div>
+  <div class="spacer"></div>
+  <button class="ghost" id="btnSave" title="حفظ ملف المشروع على جهازك">حفظ ملف</button>
+  <button class="ghost" id="btnOpen" title="فتح ملف مشروع">فتح ملف</button>
+  <button class="primary" id="btnPrint">طباعة / PDF</button>
+</header>
+<nav class="tabs" id="tabs">
+  <button data-p="project" class="on">المشروع</button>
+  <button data-p="concrete">الخرسانة</button>
+  <button data-p="steel">حديد التسليح</button>
+  <button data-p="cutting">القص والشراء</button>
+  <button data-p="bbs">جدول التسليح</button>
+  <button data-p="boq">المقايسة</button>
+  <button data-p="sections">القطاعات</button>
+  <button data-p="help">طريقة الاستخدام</button>
+</nav>
+<main>
+<section class="pane on" id="pane-project">
+  <div class="card">
+    <h2>بيانات المشروع</h2>
+    <div class="grid">
+      <label class="f">اسم المشروع<input id="m-project" placeholder="مثال: محطة تموين وخدمة سيارات - سوهاج الجديدة"></label>
+      <label class="f">رقم المشروع / كود المستند<input id="m-code" placeholder="CM-001"></label>
+      <label class="f">الجهة المالكة / العميل<input id="m-client"></label>
+      <label class="f">المقاول<input id="m-contractor"></label>
+      <label class="f">الاستشاري / المكتب<input id="m-consultant"></label>
+      <label class="f">التاريخ<input id="m-date" type="date"></label>
+      <label class="f">أعدّه<input id="m-by" placeholder="الاسم"></label>
+      <label class="f">المراجعة<input id="m-rev" placeholder="Rev 0"></label>
+    </div>
+    <label class="f" style="margin-top:10px">ملاحظات تظهر في الغلاف<input id="m-notes" placeholder="مثال: كميات مبدئية للمراجعة"></label>
+  </div>
+  <div class="card">
+    <h2>إعدادات الحساب</h2>
+    <div class="grid">
+      <label class="f">طول سيخ الشراء (م)<input id="s-stock" type="number" step="0.5" value="12"></label>
+      <label class="f">نسبة الهالك في القص (%)<input id="s-waste" type="number" step="0.5" value="5"></label>
+      <label class="f">إظهار الأسعار في المقايسة
+        <select id="s-prices"><option value="1">نعم</option><option value="0">لا (كميات فقط)</option></select>
+      </label>
+      <label class="f">نسبة الخصم (%)<input id="s-discount" type="number" step="0.5" value="0"></label>
+      <label class="f">مصاريف إدارية / إضافات (%)<input id="s-admin" type="number" step="0.5" value="0"></label>
+      <label class="f">ضريبة القيمة المضافة (%)<input id="s-vat" type="number" step="0.5" value="0"></label>
+      <label class="f">أعمدة الجنيه / القرش في الطباعة
+        <select id="s-cents"><option value="0">لا (فئة واحدة)</option><option value="1">نعم (جنيه / قرش)</option></select>
+      </label>
+      <label class="f">إضافة «شامل مما جميعه» لنهاية الوصف
+        <select id="s-incl"><option value="1">نعم</option><option value="0">لا</option></select>
+      </label>
+    </div>
+    <p class="hint">الهالك يُطبّق على أطوال الحديد عند حساب أسياخ الشراء، لا على الكميات الصافية في المقايسة.</p>
+  </div>
+  <div class="note">كل الأرقام تُحسب في المتصفح وتُحفظ على جهازك فقط. لا حساب ولا سيرفر. راجع كل رقم قبل الاعتماد.</div>
+</section>
+
+<section class="pane" id="pane-concrete">
+  <div class="card">
+    <h2>العناصر الخرسانية</h2>
+    <p class="hint">الأبعاد بالمتر. الحجم = الطول × العرض × العمق × العدد. للأعمدة: الطول = عرض المقطع، العرض = عمق المقطع. مساحة الشدات تقديرية حسب نوع العنصر.</p>
+    <table>
+      <thead><tr>
+        <th style="width:120px">النوع</th><th>البيان / الموقع</th><th style="width:70px">العدد</th>
+        <th style="width:85px">الطول م</th><th style="width:85px">العرض م</th><th style="width:85px">العمق م</th>
+        <th style="width:95px">الرتبة</th><th style="width:85px">الحجم م³</th><th style="width:90px">الشدات م²</th><th style="width:36px"></th>
+      </tr></thead>
+      <tbody id="tbConcrete"></tbody>
+      <tfoot><tr>
+        <td colspan="7">الإجمالي</td><td class="num" id="cvTotal">0.00</td><td class="num" id="cfTotal">0.00</td><td></td>
+      </tr></tfoot>
+    </table>
+    <div class="totbar"><button id="btnAddElem" class="primary">+ عنصر</button>
+      <span>الخرسانة: <b id="cvTotal2">0.00</b> م³ · الشدات: <b id="cfTotal2">0.00</b> م²</span></div>
+  </div>
+  <div class="card"><h2>ملخص الخرسانة بالرتبة</h2><table><thead><tr><th>الرتبة</th><th>الحجم م³</th><th>النسبة</th></tr></thead><tbody id="tbGrades"></tbody></table></div>
+</section>
+
+<section class="pane" id="pane-steel">
+  <div class="card">
+    <h2>بنود حديد التسليح</h2>
+    <p class="hint">أدخل عدد الأسياخ وطول السيخ الواحد. الوزن = الطول × وزن المتر للقطر. وزن المتر = 0.00617 × القطر².</p>
+    <table>
+      <thead><tr>
+        <th style="width:120px">العنصر</th><th>البيان / المارك</th><th style="width:85px">القطر مم</th>
+        <th style="width:75px">العدد</th><th style="width:95px">طول السيخ م</th><th style="width:95px">الطول الكلي م</th>
+        <th style="width:90px">وزن المتر</th><th style="width:95px">الوزن كجم</th><th style="width:36px"></th>
+      </tr></thead>
+      <tbody id="tbSteel"></tbody>
+      <tfoot><tr><td colspan="7">إجمالي الحديد الصافي</td><td class="num" id="swTotal">0</td><td></td></tr></tfoot>
+    </table>
+    <div class="totbar"><button id="btnAddBar" class="primary">+ بند حديد</button>
+      <span>الصافي: <b id="swTotal2">0</b> كجم = <b id="swTon">0.000</b> طن</span></div>
+  </div>
+  <div class="card"><h2>أوزان الأقطار المستخدمة</h2><table><thead><tr><th>القطر مم</th><th>وزن المتر كجم</th><th>الطول الكلي م</th><th>الوزن كجم</th></tr></thead><tbody id="tbDia"></tbody></table>
+    <p class="hint">الأقطار المتاحة: 10، 12، 16، 19، 22، 25 مم حسب العرف المصري. لو محتاج 8 مم للكانات قول وأضيفه.</p></div>
+</section>
+
+<section class="pane" id="pane-cutting">
+  <div class="card">
+    <h2>القص والشراء</h2>
+    <p class="hint">أسياخ الشراء = الطول الكلي ÷ (طول السيخ × (1 − الهالك))، مقرّبة لأعلى. وزن الشراء = أسياخ الشراء × طول السيخ × وزن المتر.</p>
+    <table><thead><tr>
+      <th>القطر مم</th><th>الطول الكلي م</th><th>وزن صافٍ كجم</th><th>أسياخ شراء (12 م)</th>
+      <th>وزن شراء كجم</th><th>هالك كجم</th><th>الفواقد المتبقية م</th>
+    </tr></thead><tbody id="tbCut"></tbody>
+    <tfoot><tr><td>الإجمالي</td><td class="num" id="cutLen">0</td><td class="num" id="cutNet">0</td><td class="num" id="cutBars">0</td><td class="num" id="cutGross">0</td><td class="num" id="cutWaste">0</td><td></td></tr></tfoot></table>
+    <div class="note">الفواقد = إجمالي طول الشراء − الطول الكلي. لا تُحسب وصلات التراكب هنا؛ أضفها كبند حديد منفصل إن لزم.</div>
+  </div>
+</section>
+
+<section class="pane" id="pane-boq">
+  <div class="card">
+    <h2>المقايسة</h2>
+    <div class="totbar" style="margin-top:0">
+      <span class="hint">البنود قابلة للتعديل. زر «توليد من الحصر» يضيف بنود الخرسانة والحديد من صفحات الحصر.</span>
+      <span><button id="btnGenBoq" class="primary">توليد من الحصر</button> <button id="btnAddSec">+ باب</button></span>
+    </div>
+  </div>
+  <div id="boqBody"></div>
+  <div class="card">
+    <div class="totbar">
+      <span>إجمالي الأعمال: <b id="boqSub">0.00</b></span>
+      <span>الخصم: <b id="boqDisc">0.00</b></span>
+      <span>الصافي: <b id="boqNet">0.00</b></span>
+      <span>إضافات: <b id="boqAdmin">0.00</b></span>
+      <span>ضريبة: <b id="boqTax">0.00</b></span>
+      <span>الإجمالي النهائي: <b id="boqGrand">0.00</b></span>
+    </div>
+    <p class="hint" id="boqWords" style="margin-top:6px"></p>
+  </div>
+</section>
+
+<section class="pane" id="pane-bbs">
+  <div class="card">
+    <h2>جدول تفريد الحديد (BBS)</h2>
+    <p class="hint">نفس بنود صفحة «حديد التسليح». اختار الشكل وأدخل الأبعاد بالملم، والتطبيق يحسب طول القص ويكتب المعادلة، ويحدّث الطول والعدد في بند الحديد نفسه.</p>
+    <div class="grid">
+      <label class="f">خصم الثنية 90° (× القطر)<input id="b-ded" type="number" step="0.25" value="2"></label>
+      <label class="f">خطاف الكانة (× القطر)<input id="b-hook" type="number" step="0.5" value="10"></label>
+      <label class="f">الغطاء الخرساني (مم)<input id="b-cover" type="number" step="5" value="25"></label>
+    </div>
+    <p class="hint">الغطاء الافتراضي 25 مم لكمرات وأعمدة داخلية، والغطاء للأساسات الملامسة للتربة 50 مم — راجع الإعداد حسب العنصر.</p>
+    <table style="margin-top:10px">
+      <thead><tr><th style="width:110px">الشكل</th><th>الأبعاد (مم)</th><th style="width:95px">القطر</th><th style="width:80px">العدد</th><th style="width:95px">طول القص م</th><th>المعادلة المستخدمة</th></tr></thead>
+      <tbody id="tbBbs"></tbody>
+    </table>
+  </div>
+  <div class="card"><h2>ملخص التفريد</h2><table><thead><tr><th>القطر</th><th>عدد الأسياخ</th><th>الطول الكلي م</th><th>الوزن كجم</th></tr></thead><tbody id="tbBbsSum"></tbody></table>
+  <p class="hint">ورقة التفريد تُطبع مع المقايسة على A4 أفقي، ومعها رسم صغير لكل شكل.</p></div>
+</section>
+
+<section class="pane" id="pane-sections">
+  <div class="card">
+    <h2>القطاعات الحديدية</h2>
+    <p class="hint">المصدر: TABLES FOR STEEL CONSTRUCTIONS — Prof. Dr. Moustafa Korashy, 2001. الأرقام مأخوذة من صفحات الكتاب المذكورة أسفل الجدول، ولم تُكمّل من أي كتالوج آخر.</p>
+    <div class="grid">
+      <label class="f">بحث<input id="sec-q" placeholder="IPE 200 أو 300"></label>
+      <label class="f">العائلة<select id="sec-fam"><option value="">الكل</option></select></label>
+    </div>
+    <table style="margin-top:10px">
+      <thead><tr><th>القطاع</th><th>الوزن كجم/م</th><th>المساحة سم²</th><th>h</th><th>b</th><th>tw</th><th>tf</th><th>Ix سم⁴</th><th>Sx سم³</th><th>rx</th><th>Iy سم⁴</th><th>Sy سم³</th><th>ry</th><th style="width:70px"></th></tr></thead>
+      <tbody id="tbSec"></tbody>
+    </table>
+    <p class="hint" id="secNote"></p>
+  </div>
+  <div class="card" id="secDetail" style="display:none"></div>
+</section>
+
+<section class="pane" id="pane-help">
+  <div class="card">
+    <h2>طريقة الاستخدام</h2>
+    <ol>
+      <li>املأ بيانات المشروع، ثم الإعدادات (طول السيخ والهالك).</li>
+      <li>في «الخرسانة» أضف كل عنصر: قواعد، سملات، أعمدة، كمرات، بلاطات، حوائط. الحجم والشدات تُحسب تلقائيًا.</li>
+      <li>في «حديد التسليح» أضف بنود الأسياخ: القطر والعدد وطول السيخ. الوزن يُحسب بوزن المتر القياسي.</li>
+      <li>«القص والشراء» يحوّل الأطوال إلى أسياخ 12 م مع الهالك.</li>
+      <li>في «المقايسة» اضغط «توليد من الحصر» لإنشاء الأبواب والبنود، ثم عدّل الوصف والوحدة والسعر.</li>
+      <li>«طباعة / PDF» يخرج غلاف + ملخص + جدول المقايسة على A4، وتختار «حفظ كـ PDF» في نافذة الطباعة.</li>
+    </ol>
+    <p class="hint">الملف يعمل بدون إنترنت وبدون تثبيت. احفظ نسخة من ملف المشروع (JSON) بجانب كل تعديل مهم.</p>
+  </div>
+</section>
+</main>
+<div id="printArea"></div>
+<input type="file" id="fileInput" accept=".json,application/json" style="display:none">
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const DIAS = [10,12,16,19,22,25];
+const WEIGHT = d => 0.00617 * d * d;              // kg/m, d in mm
+const n = v => { const x = parseFloat(String(v).replace(/,/g,"")); return isFinite(x) ? x : 0; };
+const f2 = v => n(v).toLocaleString("en-US",{minimumFractionDigits:2, maximumFractionDigits:2});
+const f3 = v => n(v).toLocaleString("en-US",{minimumFractionDigits:3, maximumFractionDigits:3});
+const f0 = v => n(v).toLocaleString("en-US",{maximumFractionDigits:0});
+const esc = s => String(s==null?"":s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const uid = () => Math.random().toString(36).slice(2,9);
+
+const TYPES = {
+  footing:   {label:"قاعدة",        formwork:(e)=> 2*(n(e.L)+n(e.W))*n(e.H)},
+  tie:       {label:"سملة / ميد",   formwork:(e)=> 2*(n(e.L)+n(e.W))*n(e.H) + n(e.L)*n(e.W)},
+  column:    {label:"عمود",         formwork:(e)=> 2*(n(e.L)+n(e.W))*n(e.H)},
+  beam:      {label:"كمرة",         formwork:(e)=> n(e.L)*(n(e.W) + 2*n(e.H))},
+  slab:      {label:"بلاطة",        formwork:(e)=> n(e.L)*n(e.W)},
+  wall:      {label:"حائط خرساني",  formwork:(e)=> 2*n(e.L)*n(e.H)},
+  other:     {label:"أخرى",         formwork:(e)=> 0}
+};
+const GRADES = ["C20","C25","C30","C35","C40"];
+const UNITS  = ["م3","م2","م.ط","طن","كجم","عدد","مقطوعية","ج.م"];
+
+const blank = () => ({
+  meta:{project:"",code:"",client:"",contractor:"",consultant:"",date:"",by:"",rev:"Rev 0",notes:""},
+  settings:{stock:12,waste:5,prices:1,tax:0,discount:0,admin:0,cents:0,incl:1},
+  elements:[], bars:[], boq:[]
+});
+
+let S = blank();
+
+const SECTIONS = {"IPE":{"name":"I.P.E.","book_page":9,"pdf_page":19,"rows":[{"design":"80","w":6.0,"A":7.64,"Aweb":2.64,"h":80.0,"b":46.0,"s":3.8,"t":5.2,"r1":5.0,"c":10.2,"h2c":59.6,"Ix":80.1,"Sx":20.0,"rx":3.24,"Iy":8.49,"Sy":3.69,"ry":1.05,"w2":null,"dmax":null,"Um":32.8,"Ut":54.8},{"design":"100","w":8.1,"A":10.3,"Aweb":3.63,"h":100.0,"b":55.0,"s":4.1,"t":5.7,"r1":7.0,"c":12.7,"h2c":74.6,"Ix":171.0,"Sx":34.2,"rx":4.07,"Iy":15.9,"Sy":5.79,"ry":1.24,"w2":null,"dmax":null,"Um":40.0,"Ut":49.5},{"design":"120","w":10.4,"A":13.2,"Aweb":4.73,"h":120.0,"b":64.0,"s":4.4,"t":6.3,"r1":7.0,"c":13.3,"h2c":93.4,"Ix":318.0,"Sx":53.0,"rx":4.9,"Iy":27.7,"Sy":8.65,"ry":1.45,"w2":"36","dmax":"M10","Um":47.5,"Ut":45.6},{"design":"140","w":12.9,"A":16.4,"Aweb":5.93,"h":140.0,"b":73.0,"s":4.7,"t":6.9,"r1":7.0,"c":13.9,"h2c":112.2,"Ix":541.0,"Sx":77.3,"rx":5.74,"Iy":44.9,"Sy":12.3,"ry":1.65,"w2":"38","dmax":"M10","Um":55.1,"Ut":42.6},{"design":"160","w":15.8,"A":20.1,"Aweb":7.26,"h":160.0,"b":82.0,"s":5.0,"t":7.4,"r1":9.0,"c":16.4,"h2c":127.2,"Ix":869.0,"Sx":109.0,"rx":6.58,"Iy":68.3,"Sy":16.7,"ry":1.84,"w2":"44","dmax":"M12","Um":62.3,"Ut":39.4},{"design":"180","w":18.8,"A":23.9,"Aweb":8.69,"h":180.0,"b":91.0,"s":5.3,"t":8.0,"r1":9.0,"c":17.0,"h2c":146.0,"Ix":1320.0,"Sx":146.0,"rx":7.42,"Iy":101.0,"Sy":22.2,"ry":2.05,"w2":"50","dmax":"M12","Um":69.8,"Ut":37.1},{"design":"200","w":22.4,"A":28.5,"Aweb":10.25,"h":200.0,"b":100.0,"s":5.6,"t":8.5,"r1":12.0,"c":20.5,"h2c":159.0,"Ix":1940.0,"Sx":194.0,"rx":8.26,"Iy":142.0,"Sy":28.5,"ry":2.24,"w2":"56","dmax":"M12","Um":76.8,"Ut":34.3},{"design":"220","w":26.2,"A":33.4,"Aweb":11.89,"h":220.0,"b":110.0,"s":5.9,"t":9.2,"r1":12.0,"c":21.2,"h2c":177.6,"Ix":2770.0,"Sx":252.0,"rx":9.11,"Iy":205.0,"Sy":37.3,"ry":2.48,"w2":"60","dmax":"M16","Um":84.8,"Ut":32.4},{"design":"240","w":30.7,"A":39.1,"Aweb":13.66,"h":240.0,"b":120.0,"s":6.2,"t":9.8,"r1":15.0,"c":24.8,"h2c":190.4,"Ix":3890.0,"Sx":324.0,"rx":9.97,"Iy":284.0,"Sy":47.3,"ry":2.69,"w2":"68","dmax":"M16","Um":92.2,"Ut":30.0},{"design":"270","w":36.1,"A":45.9,"Aweb":16.47,"h":270.0,"b":135.0,"s":6.6,"t":10.2,"r1":15.0,"c":25.2,"h2c":219.6,"Ix":5790.0,"Sx":429.0,"rx":11.2,"Iy":420.0,"Sy":62.2,"ry":3.02,"w2":"72","dmax":"M20","Um":104.0,"Ut":28.8},{"design":"300","w":42.2,"A":53.8,"Aweb":19.78,"h":300.0,"b":150.0,"s":7.1,"t":10.7,"r1":15.0,"c":25.7,"h2c":248.6,"Ix":8360.0,"Sx":557.0,"rx":12.5,"Iy":604.0,"Sy":80.5,"ry":3.35,"w2":"80","dmax":"M20","Um":116.0,"Ut":27.5},{"design":"330","w":49.1,"A":62.6,"Aweb":23.03,"h":330.0,"b":160.0,"s":7.5,"t":11.5,"r1":18.0,"c":29.5,"h2c":271.0,"Ix":11770.0,"Sx":713.0,"rx":13.7,"Iy":788.0,"Sy":98.5,"ry":3.55,"w2":"86","dmax":"M24","Um":125.0,"Ut":25.5},{"design":"360","w":57.1,"A":72.7,"Aweb":26.77,"h":360.0,"b":170.0,"s":8.0,"t":12.7,"r1":18.0,"c":30.7,"h2c":298.6,"Ix":16270.0,"Sx":904.0,"rx":15.0,"Iy":1040.0,"Sy":123.0,"ry":3.79,"w2":"90","dmax":"M24","Um":135.0,"Ut":23.6},{"design":"400","w":66.3,"A":84.5,"Aweb":32.08,"h":400.0,"b":180.0,"s":8.6,"t":13.5,"r1":21.0,"c":34.5,"h2c":331.0,"Ix":23130.0,"Sx":1160.0,"rx":16.5,"Iy":1320.0,"Sy":146.0,"ry":3.95,"w2":"96","dmax":"M27","Um":147.0,"Ut":22.2},{"design":"450","w":77.6,"A":98.8,"Aweb":39.56,"h":450.0,"b":190.0,"s":9.4,"t":14.6,"r1":21.0,"c":35.6,"h2c":378.8,"Ix":33740.0,"Sx":1500.0,"rx":18.5,"Iy":1680.0,"Sy":176.0,"ry":4.12,"w2":"106","dmax":"M27","Um":161.0,"Ut":20.7},{"design":"500","w":90.7,"A":116.0,"Aweb":47.74,"h":500.0,"b":200.0,"s":10.2,"t":16.0,"r1":21.0,"c":37.0,"h2c":426.0,"Ix":48200.0,"Sx":1930.0,"rx":20.4,"Iy":2140.0,"Sy":214.0,"ry":4.31,"w2":"110","dmax":"M27","Um":174.0,"Ut":19.2},{"design":"550","w":106.0,"A":134.0,"Aweb":57.23,"h":550.0,"b":210.0,"s":11.1,"t":17.2,"r1":24.0,"c":41.2,"h2c":467.6,"Ix":67120.0,"Sx":2440.0,"rx":22.3,"Iy":2670.0,"Sy":254.0,"ry":4.45,"w2":"120","dmax":"M27","Um":188.0,"Ut":17.7},{"design":"600","w":122.0,"A":156.0,"Aweb":67.44,"h":600.0,"b":220.0,"s":12.0,"t":19.0,"r1":24.0,"c":43.0,"h2c":514.0,"Ix":92080.0,"Sx":3070.0,"rx":24.3,"Iy":3390.0,"Sy":308.0,"ry":4.66,"w2":"120","dmax":"M27","Um":202.0,"Ut":16.6}]},"HEA":{"name":"H.E.A.","book_page":10,"pdf_page":20,"rows":[{"design":"100","w":16.7,"A":21.2,"Aweb":4.0,"h":96.0,"b":100.0,"s":5.0,"t":8.0,"r1":12.0,"c":20.0,"h2c":56.0,"Ix":349.0,"Sx":73.0,"rx":4.06,"Iy":134.0,"Sy":26.8,"ry":2.51,"w1":"56","w2":null,"dmax":"M12","Um":56.1,"Ut":33.6},{"design":"120","w":19.9,"A":25.3,"Aweb":4.9,"h":114.0,"b":120.0,"s":5.0,"t":8.0,"r1":12.0,"c":20.0,"h2c":74.0,"Ix":606.0,"Sx":106.0,"rx":4.89,"Iy":231.0,"Sy":38.5,"ry":3.02,"w1":"66","w2":null,"dmax":"M16","Um":67.7,"Ut":34.0},{"design":"140","w":24.7,"A":31.4,"Aweb":6.38,"h":133.0,"b":140.0,"s":5.5,"t":8.5,"r1":12.0,"c":21.0,"h2c":91.0,"Ix":1030.0,"Sx":155.0,"rx":5.73,"Iy":389.0,"Sy":55.6,"ry":3.52,"w1":"76","w2":null,"dmax":"M20","Um":79.4,"Ut":32.1},{"design":"160","w":30.4,"A":38.8,"Aweb":8.04,"h":152.0,"b":160.0,"s":6.0,"t":9.0,"r1":15.0,"c":24.0,"h2c":104.0,"Ix":1670.0,"Sx":220.0,"rx":6.57,"Iy":616.0,"Sy":76.9,"ry":3.98,"w1":"86","w2":null,"dmax":"M20","Um":90.6,"Ut":29.8},{"design":"180","w":35.5,"A":45.3,"Aweb":9.12,"h":171.0,"b":180.0,"s":6.0,"t":9.5,"r1":15.0,"c":25.0,"h2c":121.0,"Ix":2510.0,"Sx":294.0,"rx":7.45,"Iy":925.0,"Sy":103.0,"ry":4.52,"w1":"100","w2":null,"dmax":"M24","Um":102.0,"Ut":28.7},{"design":"200","w":42.3,"A":53.8,"Aweb":11.05,"h":190.0,"b":200.0,"s":6.5,"t":10.0,"r1":18.0,"c":28.0,"h2c":134.0,"Ix":3690.0,"Sx":389.0,"rx":8.28,"Iy":1340.0,"Sy":134.0,"ry":4.98,"w1":"110","w2":null,"dmax":"M24","Um":114.0,"Ut":26.9},{"design":"220","w":50.5,"A":64.3,"Aweb":13.16,"h":210.0,"b":220.0,"s":7.0,"t":11.0,"r1":18.0,"c":29.0,"h2c":152.0,"Ix":5410.0,"Sx":515.0,"rx":9.17,"Iy":1950.0,"Sy":178.0,"ry":5.51,"w1":"120","w2":null,"dmax":"M24","Um":126.0,"Ut":24.9},{"design":"240","w":60.3,"A":76.8,"Aweb":15.45,"h":230.0,"b":240.0,"s":7.5,"t":12.0,"r1":21.0,"c":33.0,"h2c":164.0,"Ix":7760.0,"Sx":675.0,"rx":10.1,"Iy":2770.0,"Sy":231.0,"ry":6.0,"w1":"90","w2":"40","dmax":"M24","Um":137.0,"Ut":22.7},{"design":"260","w":68.2,"A":86.8,"Aweb":16.88,"h":250.0,"b":260.0,"s":7.5,"t":12.5,"r1":24.0,"c":37.0,"h2c":176.0,"Ix":10450.0,"Sx":836.0,"rx":11.0,"Iy":3670.0,"Sy":282.0,"ry":6.5,"w1":"95","w2":"40","dmax":"M24","Um":148.0,"Ut":21.7},{"design":"280","w":76.4,"A":97.3,"Aweb":19.52,"h":270.0,"b":280.0,"s":8.0,"t":13.0,"r1":24.0,"c":37.0,"h2c":196.0,"Ix":13670.0,"Sx":1010.0,"rx":11.9,"Iy":4760.0,"Sy":340.0,"ry":7.0,"w1":"110","w2":"40","dmax":"M24","Um":160.0,"Ut":21.0},{"design":"300","w":88.3,"A":113.0,"Aweb":22.27,"h":290.0,"b":300.0,"s":8.5,"t":14.0,"r1":27.0,"c":41.0,"h2c":208.0,"Ix":18260.0,"Sx":1260.0,"rx":12.7,"Iy":6310.0,"Sy":421.0,"ry":7.49,"w1":"120","w2":"50","dmax":"M27","Um":172.0,"Ut":19.5},{"design":"320","w":97.6,"A":124.0,"Aweb":25.11,"h":310.0,"b":300.0,"s":9.0,"t":15.5,"r1":27.0,"c":43.0,"h2c":224.0,"Ix":22930.0,"Sx":1480.0,"rx":13.6,"Iy":6990.0,"Sy":466.0,"ry":7.49,"w1":"120","w2":"50","dmax":"M27","Um":176.0,"Ut":18.0},{"design":"340","w":105.0,"A":133.0,"Aweb":28.22,"h":330.0,"b":300.0,"s":9.5,"t":16.5,"r1":27.0,"c":44.0,"h2c":242.0,"Ix":27690.0,"Sx":1680.0,"rx":14.4,"Iy":7440.0,"Sy":496.0,"ry":7.46,"w1":"120","w2":"50","dmax":"M27","Um":179.0,"Ut":17.1},{"design":"360","w":112.0,"A":143.0,"Aweb":31.5,"h":350.0,"b":300.0,"s":10.0,"t":17.5,"r1":27.0,"c":45.0,"h2c":260.0,"Ix":33090.0,"Sx":1890.0,"rx":15.2,"Iy":7890.0,"Sy":526.0,"ry":7.43,"w1":"120","w2":"50","dmax":"M27","Um":183.0,"Ut":16.4},{"design":"400","w":125.0,"A":159.0,"Aweb":38.72,"h":390.0,"b":300.0,"s":11.0,"t":19.0,"r1":27.0,"c":46.0,"h2c":298.0,"Ix":45070.0,"Sx":2310.0,"rx":16.8,"Iy":8560.0,"Sy":571.0,"ry":7.34,"w1":"120","w2":"50","dmax":"M27","Um":191.0,"Ut":15.3},{"design":"450","w":140.0,"A":178.0,"Aweb":45.77,"h":440.0,"b":300.0,"s":11.5,"t":21.0,"r1":27.0,"c":48.0,"h2c":344.0,"Ix":63720.0,"Sx":2900.0,"rx":18.9,"Iy":9470.0,"Sy":631.0,"ry":7.29,"w1":"120","w2":"50","dmax":"M27","Um":201.0,"Ut":14.4},{"design":"500","w":155.0,"A":198.0,"Aweb":53.28,"h":490.0,"b":300.0,"s":12.0,"t":23.0,"r1":27.0,"c":50.0,"h2c":390.0,"Ix":86970.0,"Sx":3550.0,"rx":21.0,"Iy":10370.0,"Sy":691.0,"ry":7.24,"w1":"120","w2":"50","dmax":"M27","Um":211.0,"Ut":13.6},{"design":"550","w":166.0,"A":212.0,"Aweb":61.5,"h":540.0,"b":300.0,"s":12.5,"t":24.0,"r1":27.0,"c":51.0,"h2c":438.0,"Ix":111900.0,"Sx":4150.0,"rx":23.0,"Iy":10820.0,"Sy":721.0,"ry":7.15,"w1":"120","w2":"50","dmax":"M27","Um":221.0,"Ut":13.3},{"design":"600","w":178.0,"A":226.0,"Aweb":70.2,"h":590.0,"b":300.0,"s":13.0,"t":25.0,"r1":27.0,"c":52.0,"h2c":486.0,"Ix":141200.0,"Sx":4790.0,"rx":25.0,"Iy":11270.0,"Sy":751.0,"ry":7.05,"w1":"120","w2":"50","dmax":"M27","Um":231.0,"Ut":13.0},{"design":"650","w":190.0,"A":242.0,"Aweb":79.38,"h":640.0,"b":300.0,"s":13.5,"t":26.0,"r1":27.0,"c":53.0,"h2c":534.0,"Ix":175200.0,"Sx":5470.0,"rx":26.9,"Iy":11720.0,"Sy":782.0,"ry":6.97,"w1":"120","w2":"50","dmax":"M27","Um":241.0,"Ut":12.7},{"design":"700","w":204.0,"A":260.0,"Aweb":92.22,"h":690.0,"b":300.0,"s":14.5,"t":27.0,"r1":27.0,"c":54.0,"h2c":582.0,"Ix":215300.0,"Sx":6240.0,"rx":28.8,"Iy":12180.0,"Sy":812.0,"ry":6.84,"w1":"120","w2":"50","dmax":"M27","Um":250.0,"Ut":12.3},{"design":"800","w":224.0,"A":286.0,"Aweb":110.1,"h":790.0,"b":300.0,"s":15.0,"t":28.0,"r1":30.0,"c":58.0,"h2c":674.0,"Ix":303400.0,"Sx":7680.0,"rx":32.6,"Iy":12640.0,"Sy":843.0,"ry":6.65,"w1":"120","w2":"50","dmax":"M27","Um":270.0,"Ut":12.0},{"design":"900","w":252.0,"A":321.0,"Aweb":132.8,"h":890.0,"b":300.0,"s":16.0,"t":30.0,"r1":30.0,"c":60.0,"h2c":770.0,"Ix":422100.0,"Sx":9480.0,"rx":36.3,"Iy":13550.0,"Sy":903.0,"ry":6.5,"w1":"120","w2":"50","dmax":"M27","Um":290.0,"Ut":11.5},{"design":"1000","w":272.0,"A":347.0,"Aweb":153.12,"h":990.0,"b":300.0,"s":16.5,"t":31.0,"r1":30.0,"c":61.0,"h2c":868.0,"Ix":553800.0,"Sx":11190.0,"rx":40.0,"Iy":14000.0,"Sy":934.0,"ry":6.35,"w1":"120","w2":"50","dmax":"M27","Um":310.0,"Ut":11.4}]},"HEB":{"name":"H.E.B.","book_page":11,"pdf_page":21,"rows":[{"design":"100","w":20.4,"A":26.0,"Aweb":4.8,"h":100.0,"b":100.0,"s":6.0,"t":10.0,"r1":12.0,"c":22.0,"h2c":56.0,"Ix":450.0,"Sx":89.9,"rx":4.16,"Iy":167.0,"Sy":33.5,"ry":2.53,"w1":"56","w2":null,"dmax":"M12","Um":56.7,"Ut":27.8},{"design":"120","w":26.7,"A":34.0,"Aweb":6.37,"h":120.0,"b":120.0,"s":6.5,"t":11.0,"r1":12.0,"c":23.0,"h2c":74.0,"Ix":864.0,"Sx":144.0,"rx":5.04,"Iy":318.0,"Sy":52.9,"ry":3.06,"w1":"66","w2":null,"dmax":"M16","Um":68.6,"Ut":25.7},{"design":"140","w":33.7,"A":43.0,"Aweb":8.12,"h":140.0,"b":140.0,"s":7.0,"t":12.0,"r1":12.0,"c":24.0,"h2c":92.0,"Ix":1510.0,"Sx":216.0,"rx":5.93,"Iy":550.0,"Sy":78.5,"ry":3.58,"w1":"76","w2":null,"dmax":"M20","Um":80.5,"Ut":23.8},{"design":"160","w":42.6,"A":54.3,"Aweb":10.72,"h":160.0,"b":160.0,"s":8.0,"t":13.0,"r1":15.0,"c":28.0,"h2c":104.0,"Ix":2490.0,"Sx":311.0,"rx":6.78,"Iy":889.0,"Sy":111.0,"ry":4.05,"w1":"86","w2":null,"dmax":"M20","Um":91.8,"Ut":21.5},{"design":"180","w":51.2,"A":65.3,"Aweb":12.92,"h":180.0,"b":180.0,"s":8.5,"t":14.0,"r1":15.0,"c":29.0,"h2c":122.0,"Ix":3830.0,"Sx":426.0,"rx":7.66,"Iy":1360.0,"Sy":151.0,"ry":4.57,"w1":"100","w2":null,"dmax":"M24","Um":104.0,"Ut":20.3},{"design":"200","w":61.3,"A":78.1,"Aweb":15.3,"h":200.0,"b":200.0,"s":9.0,"t":15.0,"r1":18.0,"c":33.0,"h2c":134.0,"Ix":5700.0,"Sx":570.0,"rx":8.54,"Iy":2000.0,"Sy":200.0,"ry":5.07,"w1":"110","w2":null,"dmax":"M24","Um":115.0,"Ut":18.8},{"design":"220","w":71.5,"A":91.0,"Aweb":17.86,"h":220.0,"b":220.0,"s":9.5,"t":16.0,"r1":18.0,"c":34.0,"h2c":152.0,"Ix":8090.0,"Sx":736.0,"rx":9.43,"Iy":2840.0,"Sy":258.0,"ry":5.59,"w1":"120","w2":null,"dmax":"M24","Um":127.0,"Ut":17.8},{"design":"240","w":83.2,"A":106.0,"Aweb":20.6,"h":240.0,"b":240.0,"s":10.0,"t":17.0,"r1":21.0,"c":38.0,"h2c":164.0,"Ix":11260.0,"Sx":938.0,"rx":10.3,"Iy":3920.0,"Sy":327.0,"ry":6.08,"w1":"90","w2":"40","dmax":"M20","Um":138.0,"Ut":16.6},{"design":"260","w":93.0,"A":118.0,"Aweb":22.5,"h":260.0,"b":260.0,"s":10.0,"t":17.5,"r1":24.0,"c":41.5,"h2c":177.0,"Ix":14920.0,"Sx":1150.0,"rx":11.2,"Iy":5130.0,"Sy":395.0,"ry":6.58,"w1":"95","w2":"40","dmax":"M20","Um":150.0,"Ut":16.1},{"design":"280","w":103.0,"A":131.0,"Aweb":25.62,"h":280.0,"b":280.0,"s":10.5,"t":18.0,"r1":24.0,"c":42.0,"h2c":196.0,"Ix":19270.0,"Sx":1380.0,"rx":12.1,"Iy":6590.0,"Sy":471.0,"ry":7.09,"w1":"110","w2":"40","dmax":"M20","Um":162.0,"Ut":15.7},{"design":"300","w":117.0,"A":149.0,"Aweb":28.82,"h":300.0,"b":300.0,"s":11.0,"t":19.0,"r1":27.0,"c":46.0,"h2c":208.0,"Ix":25170.0,"Sx":1680.0,"rx":13.0,"Iy":8560.0,"Sy":571.0,"ry":7.58,"w1":"120","w2":"50","dmax":"M24","Um":173.0,"Ut":14.8},{"design":"320","w":127.0,"A":161.0,"Aweb":32.09,"h":320.0,"b":300.0,"s":11.5,"t":20.5,"r1":27.0,"c":47.5,"h2c":225.0,"Ix":30820.0,"Sx":1930.0,"rx":13.8,"Iy":9240.0,"Sy":616.0,"ry":7.57,"w1":"120","w2":"50","dmax":"M24","Um":177.0,"Ut":13.9},{"design":"340","w":134.0,"A":171.0,"Aweb":35.64,"h":340.0,"b":300.0,"s":12.0,"t":21.5,"r1":27.0,"c":48.5,"h2c":243.0,"Ix":36660.0,"Sx":2160.0,"rx":14.6,"Iy":9690.0,"Sy":646.0,"ry":7.53,"w1":"120","w2":"50","dmax":"M24","Um":181.0,"Ut":13.5},{"design":"360","w":142.0,"A":181.0,"Aweb":39.38,"h":360.0,"b":300.0,"s":12.5,"t":22.5,"r1":27.0,"c":49.5,"h2c":261.0,"Ix":43190.0,"Sx":2400.0,"rx":15.5,"Iy":10140.0,"Sy":676.0,"ry":7.49,"w1":"120","w2":"50","dmax":"M24","Um":185.0,"Ut":13.0},{"design":"400","w":155.0,"A":198.0,"Aweb":47.52,"h":400.0,"b":300.0,"s":13.5,"t":24.0,"r1":27.0,"c":51.0,"h2c":298.0,"Ix":57680.0,"Sx":2880.0,"rx":17.1,"Iy":10820.0,"Sy":721.0,"ry":7.4,"w1":"120","w2":"50","dmax":"M24","Um":193.0,"Ut":12.4},{"design":"450","w":171.0,"A":218.0,"Aweb":55.72,"h":450.0,"b":300.0,"s":14.0,"t":26.0,"r1":27.0,"c":53.0,"h2c":344.0,"Ix":79890.0,"Sx":3550.0,"rx":19.1,"Iy":11720.0,"Sy":781.0,"ry":7.33,"w1":"120","w2":"50","dmax":"M24","Um":203.0,"Ut":11.9},{"design":"500","w":187.0,"A":239.0,"Aweb":64.38,"h":500.0,"b":300.0,"s":14.5,"t":28.0,"r1":27.0,"c":55.0,"h2c":390.0,"Ix":107200.0,"Sx":4290.0,"rx":21.2,"Iy":12620.0,"Sy":842.0,"ry":7.27,"w1":"120","w2":"50","dmax":"M24","Um":212.0,"Ut":11.3},{"design":"550","w":199.0,"A":254.0,"Aweb":73.8,"h":550.0,"b":300.0,"s":15.0,"t":29.0,"r1":27.0,"c":56.0,"h2c":438.0,"Ix":136700.0,"Sx":4970.0,"rx":23.2,"Iy":13080.0,"Sy":872.0,"ry":7.17,"w1":"120","w2":"50","dmax":"M24","Um":222.0,"Ut":12.2},{"design":"600","w":212.0,"A":270.0,"Aweb":83.7,"h":600.0,"b":300.0,"s":15.5,"t":30.0,"r1":27.0,"c":57.0,"h2c":486.0,"Ix":171000.0,"Sx":5700.0,"rx":25.2,"Iy":13530.0,"Sy":902.0,"ry":7.08,"w1":"120","w2":"50","dmax":"M24","Um":232.0,"Ut":11.0},{"design":"650","w":225.0,"A":286.0,"Aweb":94.08,"h":650.0,"b":300.0,"s":16.0,"t":31.0,"r1":27.0,"c":58.0,"h2c":534.0,"Ix":210600.0,"Sx":6480.0,"rx":27.1,"Iy":13980.0,"Sy":932.0,"ry":6.99,"w1":"120","w2":"50","dmax":"M24","Um":242.0,"Ut":10.8},{"design":"700","w":241.0,"A":306.0,"Aweb":108.1,"h":700.0,"b":300.0,"s":17.0,"t":32.0,"r1":27.0,"c":59.0,"h2c":582.0,"Ix":256900.0,"Sx":7340.0,"rx":29.0,"Iy":14440.0,"Sy":963.0,"ry":6.87,"w1":"120","w2":"50","dmax":"M24","Um":252.0,"Ut":10.5},{"design":"800","w":262.0,"A":334.0,"Aweb":128.5,"h":800.0,"b":300.0,"s":17.5,"t":33.0,"r1":30.0,"c":63.0,"h2c":674.0,"Ix":359100.0,"Sx":9890.0,"rx":32.8,"Iy":14900.0,"Sy":994.0,"ry":6.68,"w1":"120","w2":"50","dmax":"M24","Um":271.0,"Ut":10.4},{"design":"900","w":291.0,"A":371.0,"Aweb":153.6,"h":900.0,"b":300.0,"s":18.5,"t":35.0,"r1":30.0,"c":65.0,"h2c":770.0,"Ix":494100.0,"Sx":10980.0,"rx":36.5,"Iy":15820.0,"Sy":1050.0,"ry":6.53,"w1":"120","w2":"50","dmax":"M24","Um":291.0,"Ut":10.0},{"design":"1000","w":314.0,"A":400.0,"Aweb":176.3,"h":1000.0,"b":300.0,"s":19.0,"t":36.0,"r1":30.0,"c":66.0,"h2c":868.0,"Ix":644700.0,"Sx":12890.0,"rx":40.1,"Iy":16280.0,"Sy":1090.0,"ry":6.38,"w1":"120","w2":"50","dmax":"M24","Um":311.0,"Ut":9.9}]},"UPN":{"name":"U.P.N.","book_page":7,"pdf_page":17,"rows":[{"design":"30x15","w":1.74,"A":2.21,"Aweb":0.84,"h":30.0,"b":15.0,"s":4.0,"t":4.5,"c":9.0,"h2c":12.0,"ey":0.52,"Xm":0.74,"Ix":2.53,"Sx":1.69,"rx":1.07,"Iy":0.38,"Sy":0.39,"ry":0.42,"W":null,"dmax":null,"Um":7.14,"Ut":41.0},{"design":"30","w":4.27,"A":5.44,"Aweb":0.8,"h":30.0,"b":33.0,"s":5.0,"t":7.0,"c":14.5,"h2c":1.0,"ey":1.31,"Xm":2.22,"Ix":6.39,"Sx":4.26,"rx":1.08,"Iy":5.33,"Sy":2.68,"ry":0.99,"W":null,"dmax":null,"Um":17.4,"Ut":40.74},{"design":"40x20","w":2.87,"A":3.66,"Aweb":1.45,"h":40.0,"b":20.0,"s":5.0,"t":5.5,"c":11.0,"h2c":18.0,"ey":0.67,"Xm":1.01,"Ix":7.58,"Sx":3.79,"rx":1.44,"Iy":1.14,"Sy":0.86,"ry":0.56,"W":null,"dmax":null,"Um":13.71,"Ut":47.77},{"design":"40","w":4.87,"A":6.21,"Aweb":1.3,"h":40.0,"b":35.0,"s":5.0,"t":7.0,"c":14.5,"h2c":11.0,"ey":1.33,"Xm":2.32,"Ix":14.1,"Sx":7.05,"rx":1.5,"Iy":6.68,"Sy":3.08,"ry":1.04,"W":null,"dmax":null,"Um":19.47,"Ut":40.0},{"design":"50x25","w":3.86,"A":4.92,"Aweb":1.9,"h":50.0,"b":25.0,"s":5.0,"t":6.0,"c":12.5,"h2c":25.0,"ey":0.81,"Xm":1.34,"Ix":16.6,"Sx":6.73,"rx":1.85,"Iy":2.49,"Sy":1.48,"ry":0.71,"W":null,"dmax":null,"Um":17.52,"Ut":45.4},{"design":"50","w":5.59,"A":7.12,"Aweb":1.8,"h":50.0,"b":38.0,"s":5.0,"t":7.0,"c":15.0,"h2c":20.0,"ey":1.37,"Xm":2.47,"Ix":26.4,"Sx":10.6,"rx":1.92,"Iy":9.12,"Sy":3.75,"ry":1.13,"W":null,"dmax":null,"Um":22.4,"Ut":40.06},{"design":"60","w":5.07,"A":6.46,"Aweb":2.88,"h":60.0,"b":30.0,"s":6.0,"t":6.0,"c":12.5,"h2c":35.0,"ey":0.91,"Xm":1.5,"Ix":31.6,"Sx":10.5,"rx":2.21,"Iy":4.51,"Sy":2.16,"ry":0.84,"W":null,"dmax":null,"Um":21.32,"Ut":42.06},{"design":"65","w":7.09,"A":9.03,"Aweb":2.75,"h":65.0,"b":42.0,"s":5.5,"t":7.5,"c":16.0,"h2c":33.0,"ey":1.42,"Xm":2.6,"Ix":57.5,"Sx":17.7,"rx":2.52,"Iy":14.1,"Sy":5.07,"ry":1.25,"W":"22","dmax":"M10","Um":27.3,"Ut":38.5},{"design":"70","w":6.73,"A":8.57,"Aweb":3.42,"h":70.0,"b":40.0,"s":6.0,"t":6.5,"c":16.0,"h2c":38.0,"ey":1.42,"Xm":2.2,"Ix":61.1,"Sx":17.5,"rx":2.67,"Iy":11.4,"Sy":4.1,"ry":1.15,"W":"22","dmax":"M10","Um":26.67,"Ut":39.64},{"design":"80","w":8.64,"A":11.0,"Aweb":3.84,"h":80.0,"b":45.0,"s":6.0,"t":8.0,"c":17.0,"h2c":47.0,"ey":1.45,"Xm":2.67,"Ix":106.0,"Sx":26.5,"rx":3.1,"Iy":19.4,"Sy":6.36,"ry":1.33,"W":"25","dmax":"M12","Um":31.2,"Ut":36.1},{"design":"100","w":10.6,"A":13.5,"Aweb":4.98,"h":100.0,"b":50.0,"s":6.0,"t":8.5,"c":18.0,"h2c":64.0,"ey":1.55,"Xm":2.93,"Ix":206.0,"Sx":41.2,"rx":3.91,"Iy":29.3,"Sy":8.49,"ry":1.47,"W":"30","dmax":"M12","Um":37.2,"Ut":35.1},{"design":"120","w":13.4,"A":17.0,"Aweb":7.14,"h":120.0,"b":55.0,"s":7.0,"t":9.0,"c":19.0,"h2c":82.0,"ey":1.6,"Xm":3.03,"Ix":364.0,"Sx":60.7,"rx":4.62,"Iy":43.2,"Sy":11.1,"ry":1.59,"W":"30","dmax":"M16","Um":43.4,"Ut":32.4},{"design":"140","w":16.0,"A":20.4,"Aweb":8.4,"h":140.0,"b":60.0,"s":7.0,"t":10.0,"c":21.0,"h2c":97.0,"ey":1.75,"Xm":3.37,"Ix":605.0,"Sx":86.4,"rx":5.45,"Iy":62.7,"Sy":14.8,"ry":1.75,"W":"35","dmax":"M16","Um":48.9,"Ut":30.6},{"design":"160","w":18.8,"A":24.0,"Aweb":10.43,"h":160.0,"b":65.0,"s":7.5,"t":10.5,"c":22.5,"h2c":116.0,"ey":1.84,"Xm":3.56,"Ix":925.0,"Sx":116.0,"rx":6.21,"Iy":85.3,"Sy":18.3,"ry":1.89,"W":"35","dmax":"M20","Um":54.6,"Ut":29.0},{"design":"180","w":22.0,"A":28.0,"Aweb":12.64,"h":180.0,"b":70.0,"s":8.0,"t":11.0,"c":23.5,"h2c":133.0,"ey":1.92,"Xm":3.75,"Ix":1350.0,"Sx":150.0,"rx":6.95,"Iy":114.0,"Sy":22.4,"ry":2.02,"W":"40","dmax":"M20","Um":61.1,"Ut":37.8},{"design":"200","w":25.3,"A":32.2,"Aweb":15.05,"h":200.0,"b":75.0,"s":8.5,"t":11.5,"c":24.5,"h2c":151.0,"ey":2.01,"Xm":3.94,"Ix":1910.0,"Sx":191.0,"rx":7.7,"Iy":148.0,"Sy":27.0,"ry":2.14,"W":"40","dmax":"M20","Um":66.1,"Ut":26.1},{"design":"220","w":29.4,"A":37.4,"Aweb":17.55,"h":220.0,"b":80.0,"s":9.0,"t":12.5,"c":26.5,"h2c":166.0,"ey":2.14,"Xm":4.2,"Ix":2690.0,"Sx":245.0,"rx":8.48,"Iy":197.0,"Sy":33.6,"ry":2.3,"W":"45","dmax":"M20","Um":71.8,"Ut":24.4},{"design":"240","w":33.2,"A":42.3,"Aweb":20.33,"h":240.0,"b":85.0,"s":9.5,"t":13.0,"c":28.0,"h2c":185.0,"ey":2.23,"Xm":4.39,"Ix":3600.0,"Sx":300.0,"rx":9.22,"Iy":248.0,"Sy":39.6,"ry":2.42,"W":"45","dmax":"M24","Um":77.5,"Ut":23.3},{"design":"260","w":37.9,"A":48.3,"Aweb":23.2,"h":260.0,"b":90.0,"s":10.0,"t":14.0,"c":30.0,"h2c":201.0,"ey":2.36,"Xm":4.66,"Ix":4820.0,"Sx":371.0,"rx":9.99,"Iy":317.0,"Sy":47.7,"ry":2.56,"W":"50","dmax":"M24","Um":83.4,"Ut":22.0},{"design":"280","w":41.8,"A":53.3,"Aweb":25.0,"h":280.0,"b":95.0,"s":10.0,"t":15.0,"c":32.0,"h2c":213.0,"ey":2.53,"Xm":5.02,"Ix":6280.0,"Sx":448.0,"rx":10.9,"Iy":399.0,"Sy":57.2,"ry":2.74,"W":"50","dmax":"M24","Um":89.0,"Ut":21.0},{"design":"300","w":46.2,"A":58.8,"Aweb":26.8,"h":300.0,"b":100.0,"s":10.0,"t":16.0,"c":34.0,"h2c":232.0,"ey":2.7,"Xm":5.41,"Ix":8030.0,"Sx":535.0,"rx":11.7,"Iy":495.0,"Sy":67.8,"ry":2.9,"W":"55","dmax":"M27","Um":95.0,"Ut":20.6},{"design":"320","w":59.5,"A":75.8,"Aweb":39.9,"h":320.0,"b":100.0,"s":14.0,"t":17.5,"c":37.0,"h2c":247.0,"ey":2.6,"Xm":4.82,"Ix":10870.0,"Sx":679.0,"rx":12.1,"Iy":597.0,"Sy":80.6,"ry":2.81,"W":"58","dmax":"M27","Um":98.2,"Ut":16.5},{"design":"350","w":60.6,"A":77.3,"Aweb":44.52,"h":350.0,"b":100.0,"s":14.0,"t":16.0,"c":34.0,"h2c":283.0,"ey":2.4,"Xm":4.45,"Ix":12840.0,"Sx":734.0,"rx":12.9,"Iy":570.0,"Sy":75.0,"ry":2.72,"W":"58","dmax":"M27","Um":105.0,"Ut":17.3},{"design":"380","w":63.1,"A":80.4,"Aweb":46.98,"h":380.0,"b":102.0,"s":13.5,"t":16.0,"c":33.5,"h2c":313.0,"ey":2.38,"Xm":4.58,"Ix":15760.0,"Sx":829.0,"rx":14.0,"Iy":615.0,"Sy":78.7,"ry":2.77,"W":"60","dmax":"M27","Um":111.0,"Ut":17.7},{"design":"400","w":71.8,"A":91.5,"Aweb":50.96,"h":400.0,"b":110.0,"s":14.0,"t":18.0,"c":38.0,"h2c":325.0,"ey":2.65,"Xm":5.11,"Ix":20350.0,"Sx":1020.0,"rx":14.9,"Iy":846.0,"Sy":102.0,"ry":3.04,"W":"60","dmax":"M27","Um":118.0,"Ut":16.5}]}};
+/* ---------- persistence ---------- */
+const KEY = "craftmud.v1";
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}
+}
+function load(){
+  try{ const raw = localStorage.getItem(KEY); if(!raw) return; const o = JSON.parse(raw);
+    if(o && typeof o==="object"){ const d = blank(); S = Object.assign(d, o); S.settings = Object.assign(d.settings, o.settings||{}); }
+  }catch(e){}
+}
+
+/* ---------- computed take-off ---------- */
+function elemVol(e){ return n(e.L)*n(e.W)*n(e.H)*n(e.count); }
+function elemForm(e){ const t = TYPES[e.type]||TYPES.other; return t.formwork(e)*n(e.count); }
+function steelRow(b){ const len = n(b.count)*n(b.len); return {len, kg: len*WEIGHT(n(b.dia))}; }
+function totals(){
+  let vol=0, form=0, kg=0;
+  S.elements.forEach(e=>{ vol+=elemVol(e); form+=elemForm(e); });
+  S.bars.forEach(b=>{ kg += steelRow(b).kg; });
+  const byGrade={}, byDia={};
+  S.elements.forEach(e=>{ const g=e.grade||"C25"; byGrade[g]=(byGrade[g]||0)+elemVol(e); });
+  S.bars.forEach(b=>{ const d=n(b.dia)||0; if(!d) return; const r=steelRow(b); byDia[d]=byDia[d]||{len:0,kg:0}; byDia[d].len+=r.len; byDia[d].kg+=r.kg; });
+  return {vol, form, kg, byGrade, byDia};
+}
+function cuttingRows(){
+  const t = totals(), stock = n(S.settings.stock)||12, waste = n(S.settings.waste)/100;
+  return Object.keys(t.byDia).map(Number).sort((a,b)=>a-b).map(d=>{
+    const r = t.byDia[d];
+    const bars = Math.ceil(r.len / (stock*(1-waste) || 1));
+    const gross = bars*stock*WEIGHT(d);
+    return {dia:d, len:r.len, net:r.kg, bars, gross, wasteKg:gross-r.kg, left:bars*stock-r.len};
+  });
+}
+
+/* ---------- render: project ---------- */
+const META = [["m-project","project"],["m-code","code"],["m-client","client"],["m-contractor","contractor"],
+  ["m-consultant","consultant"],["m-date","date"],["m-by","by"],["m-rev","rev"],["m-notes","notes"]];
+const SET  = [["s-stock","stock"],["s-waste","waste"],["s-prices","prices"],["s-discount","discount"],
+  ["s-admin","admin"],["s-vat","tax"],["s-cents","cents"],["s-incl","incl"]];
+function fillProject(){
+  META.forEach(([id,k])=>{ $(id).value = S.meta[k]||""; });
+  SET.forEach(([id,k])=>{ $(id).value = S.settings[k]; });
+}
+function bindProject(){
+  META.forEach(([id,k])=> $(id).addEventListener("input", e=>{ S.meta[k]=e.target.value; save(); }));
+  SET.forEach(([id,k])=> $(id).addEventListener("input", e=>{ S.settings[k]=e.target.value; save(); renderAll(); }));
+}
+
+/* ---------- render: concrete ---------- */
+function renderConcrete(){
+  const tb = $("tbConcrete");
+  tb.innerHTML = S.elements.map(e=>{
+    const t = TYPES[e.type]||TYPES.other;
+    return `<tr data-id="${e.id}">
+      <td><select data-k="elements" data-f="type">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}"${e.type===k?" selected":""}>${v.label}</option>`).join("")}</select></td>
+      <td><input data-k="elements" data-f="label" value="${esc(e.label)}" placeholder="مثال: قواعد F1-F8"></td>
+      <td><input class="num" type="number" step="1" data-k="elements" data-f="count" value="${e.count}"></td>
+      <td><input class="num" type="number" step="0.05" data-k="elements" data-f="L" value="${e.L}"></td>
+      <td><input class="num" type="number" step="0.05" data-k="elements" data-f="W" value="${e.W}"></td>
+      <td><input class="num" type="number" step="0.05" data-k="elements" data-f="H" value="${e.H}"></td>
+      <td><select data-k="elements" data-f="grade">${GRADES.map(g=>`<option${e.grade===g?" selected":""}>${g}</option>`).join("")}</select></td>
+      <td class="num">${f2(elemVol(e))}</td>
+      <td class="num">${f2(elemForm(e))}</td>
+      <td><button class="row-del" data-del="elements" data-id="${e.id}" title="حذف">×</button></td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="10" class="hint">لا عناصر بعد. اضغط «+ عنصر».</td></tr>`;
+  const t = totals();
+  $("cvTotal").textContent = f2(t.vol); $("cvTotal2").textContent = f2(t.vol);
+  $("cfTotal").textContent = f2(t.form); $("cfTotal2").textContent = f2(t.form);
+  const gk = Object.keys(t.byGrade);
+  $("tbGrades").innerHTML = gk.length ? gk.map(g=>`<tr><td>${g}</td><td class="num">${f2(t.byGrade[g])}</td><td class="num">${t.vol?f2(t.byGrade[g]/t.vol*100):0}%</td></tr>`).join("")
+    : `<tr><td colspan="3" class="hint">—</td></tr>`;
+}
+
+/* ---------- render: steel ---------- */
+function renderSteel(){
+  const tb = $("tbSteel");
+  tb.innerHTML = S.bars.map(b=>{
+    const r = steelRow(b);
+    return `<tr data-id="${b.id}">
+      <td><input data-k="bars" data-f="elem" value="${esc(b.elem)}" placeholder="قواعد / كمرات"></td>
+      <td><input data-k="bars" data-f="mark" value="${esc(b.mark)}" placeholder="B1 - سفلي"></td>
+      <td><select data-k="bars" data-f="dia">${DIAS.map(d=>`<option value="${d}"${n(b.dia)===d?" selected":""}>${d}</option>`).join("")}</select></td>
+      <td><input class="num" type="number" step="1" data-k="bars" data-f="count" value="${b.count}"></td>
+      <td><input class="num" type="number" step="0.05" data-k="bars" data-f="len" value="${b.len}"></td>
+      <td class="num">${f2(r.len)}</td>
+      <td class="num">${f3(WEIGHT(n(b.dia)))}</td>
+      <td class="num">${f2(r.kg)}</td>
+      <td><button class="row-del" data-del="bars" data-id="${b.id}" title="حذف">×</button></td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="9" class="hint">لا بنود حديد بعد. اضغط «+ بند حديد».</td></tr>`;
+  const t = totals();
+  $("swTotal").textContent = f2(t.kg); $("swTotal2").textContent = f2(t.kg); $("swTon").textContent = f3(t.kg/1000);
+  const ds = Object.keys(t.byDia).map(Number).sort((a,b)=>a-b);
+  $("tbDia").innerHTML = ds.length ? ds.map(d=>`<tr><td>${d}</td><td class="num">${f3(WEIGHT(d))}</td><td class="num">${f2(t.byDia[d].len)}</td><td class="num">${f2(t.byDia[d].kg)}</td></tr>`).join("")
+    : `<tr><td colspan="4" class="hint">—</td></tr>`;
+}
+
+/* ---------- render: cutting ---------- */
+function renderCutting(){
+  const rows = cuttingRows();
+  $("tbCut").innerHTML = rows.length ? rows.map(r=>`<tr>
+      <td>${r.dia}</td><td class="num">${f2(r.len)}</td><td class="num">${f2(r.net)}</td>
+      <td class="num">${r.bars}</td><td class="num">${f2(r.gross)}</td><td class="num">${f2(r.wasteKg)}</td><td class="num">${f2(r.left)}</td>
+    </tr>`).join("") : `<tr><td colspan="7" class="hint">أضف بنود حديد أولًا.</td></tr>`;
+  const sum = k => rows.reduce((a,r)=>a+r[k],0);
+  $("cutLen").textContent = f2(sum("len")); $("cutNet").textContent = f2(sum("net"));
+  $("cutBars").textContent = f0(sum("bars")); $("cutGross").textContent = f2(sum("gross")); $("cutWaste").textContent = f2(sum("wasteKg"));
+}
+
+/* ---------- events: rows ---------- */
+function bindTables(){
+  document.addEventListener("input", e=>{
+    const el = e.target, k = el.dataset.k, f = el.dataset.f;
+    if(k!=="elements" && k!=="bars") return;
+    const row = el.closest("tr"); if(!row) return;
+    const item = S[k].find(x=>x.id===row.dataset.id); if(!item) return;
+    item[f] = (el.type==="number") ? n(el.value) : el.value;
+    save();
+    if(k==="elements") renderConcrete(); else renderSteel();
+    renderCutting(); renderBoq();
+  });
+  document.addEventListener("change", e=>{
+    const el = e.target;
+    if(el.dataset && (el.dataset.k==="elements"||el.dataset.k==="bars") && (el.tagName==="SELECT")){
+      const k = el.dataset.k, f = el.dataset.f, row = el.closest("tr");
+      const item = S[k].find(x=>x.id===row.dataset.id); if(!item) return;
+      item[f] = el.value; save();
+      if(k==="elements") renderConcrete(); else renderSteel();
+      renderCutting(); renderBoq();
+    }
+  });
+  document.addEventListener("click", e=>{
+    const d = e.target.dataset;
+    if(d && d.del){
+      S[d.del] = S[d.del].filter(x=>x.id!==d.id);
+      save(); renderConcrete(); renderSteel(); renderCutting(); renderBoq();
+    }
+  });
+  $("btnAddElem").onclick = ()=>{
+    S.elements.push({id:uid(),type:"footing",label:"",count:1,L:1,W:1,H:0.4,grade:"C25"});
+    save(); renderConcrete();
+  };
+  $("btnAddBar").onclick = ()=>{
+    S.bars.push({id:uid(),elem:"",mark:"",dia:16,count:10,len:6});
+    save(); renderSteel(); renderCutting();
+  };
+}
+
+/* ---------- BOQ ---------- */
+const toP = v => Math.round(n(v)*100);            // money -> whole piastres
+const fromP = p => Math.round(p)/100;              // piastres -> pounds
+const pOf = (qty, price) => {                      // line amount in whole piastres
+  const raw = n(qty) * n(price);
+  return Math.round(raw*100 + (raw >= 0 ? 1e-7 : -1e-7));
+};
+function splitP(p){                                // piastres -> [pounds, "00".."99"], carry inside
+  p = Math.round(p);
+  const sign = p < 0 ? "-" : "", a = Math.abs(p);
+  return [sign + Math.floor(a/100).toLocaleString("en-US"), String(a%100).padStart(2,"0")];
+}
+function itemTotal(it){ return fromP(pOf(it.qty, it.price)); }
+function boqTotals(){
+  let subP = 0;
+  S.boq.forEach(s=>s.items.forEach(it=>{ subP += pOf(it.qty, it.price); }));
+  const dPct = n(S.settings.discount), aPct = n(S.settings.admin), vPct = n(S.settings.tax);
+  const discP  = Math.round(subP*dPct/100);
+  const afterP = subP - discP;
+  const adminP = Math.round(afterP*aPct/100);
+  const baseP  = afterP + adminP;
+  const vatP   = Math.round(baseP*vPct/100);
+  const grandP = baseP + vatP;
+  return {subP, sub:fromP(subP), dPct, discountP:discP, discount:fromP(discP),
+    afterP, afterDiscount:fromP(afterP), aPct, adminP, admin:fromP(adminP),
+    baseP, base:fromP(baseP), vPct, vatP, vat:fromP(vatP), grandP, grand:fromP(grandP)};
+}
+
+/* ---------- Arabic wording helpers ---------- */
+const ONES = ["","واحد","اثنان","ثلاثة","أربعة","خمسة","ستة","سبعة","ثمانية","تسعة"];
+const TENS = ["","عشرة","عشرون","ثلاثون","أربعون","خمسون","ستون","سبعون","ثمانون","تسعون"];
+const HUND = ["","مائة","مائتان","ثلاثمائة","أربعمائة","خمسمائة","ستمائة","سبعمائة","ثمانمائة","تسعمائة"];
+function three(n0){
+  const h = Math.floor(n0/100), r = n0%100;
+  const parts = [];
+  if(h) parts.push(HUND[h]);
+  if(r){
+    if(r<11) parts.push(ONES[r] || "عشرة");
+    else if(r<20) parts.push((r===11?"أحد عشر":r===12?"اثنا عشر":ONES[r-10]+" عشر"));
+    else { const t = Math.floor(r/10), o = r%10; parts.push(o ? ONES[o]+" و"+TENS[t] : TENS[t]); }
+  }
+  return parts.join(" و");
+}
+function arInt(num){
+  num = Math.floor(Math.abs(num));
+  if(num===0) return "صفر";
+  const groups = [[1000000000,"مليار","ملياران","مليارات"],[1000000,"مليون","مليونان","ملايين"],[1000,"ألف","ألفان","آلاف"]];
+  const out = [];
+  let rest = num;
+  for(const [val,sing,dual,plur] of groups){
+    const c = Math.floor(rest/val); rest %= val;
+    if(!c) continue;
+    if(c===1) out.push(sing);
+    else if(c===2) out.push(dual);
+    else if(c<=10) out.push(three(c)+" "+plur);
+    else out.push(three(c)+" "+sing);
+  }
+  if(rest) out.push(three(rest));
+  return out.join(" و");
+}
+function tafqeetP(p){
+  const total = Math.abs(Math.round(p));
+  const pounds = Math.floor(total/100), piasters = total%100;
+  let txt = "فقط وقدره " + arInt(pounds) + " جنيهًا مصريًا";
+  if(piasters) txt += " و" + arInt(piasters) + " قرشًا";
+  return txt + " لا غير";
+}
+function tafqeet(v){ return tafqeetP(Math.round(n(v)*100)); }
+function unitPhrase(u){
+  return ({"م3":"بالمتر المكعب","م2":"بالمتر المسطح","م.ط":"بالمتر الطولي","طن":"بالطن",
+    "كجم":"بالكيلوجرام","عدد":"بالعدد","مقطوعية":"مقطوعية","ج.م":"بالجنيه المصري"})[u] || "";
+}
+function renderBoq(){
+  const prices = String(S.settings.prices)!=="0";
+  $("boqBody").innerHTML = S.boq.map((s,si)=>{
+    const st = s.items.reduce((a,it)=>a+itemTotal(it),0);
+    return `<div class="card" data-sec="${s.id}">
+      <div class="totbar" style="margin:0 0 8px">
+        <span><b>${si+1}.</b> <input data-secname="${s.id}" value="${esc(s.name)}" style="width:min(420px,60%);display:inline-block"></span>
+        <span>${s.auto?`<span class="pill">مولّد من الحصر</span>`:""} <button class="row-del" data-delsec="${s.id}" title="حذف الباب">×</button></span>
+      </div>
+      <table><thead><tr>
+        <th style="width:60px">البند</th><th>الوصف</th><th style="width:95px">الوحدة</th>
+        <th style="width:95px">الكمية</th>${prices?`<th style="width:105px">الفئة</th><th style="width:110px">الإجمالي</th>`:""}<th style="width:36px"></th>
+      </tr></thead><tbody>
+      ${s.items.map((it,ii)=>`<tr data-sec="${s.id}" data-item="${it.id}">
+        <td>${si+1}.${ii+1}</td>
+        <td><textarea rows="2" data-k="item" data-f="desc" data-sec="${s.id}" data-item="${it.id}">${esc(it.desc)}</textarea></td>
+        <td><select data-k="item" data-f="unit" data-sec="${s.id}" data-item="${it.id}">${UNITS.map(u=>`<option${it.unit===u?" selected":""}>${u}</option>`).join("")}</select></td>
+        <td><input class="num" type="number" step="0.01" data-k="item" data-f="qty" data-sec="${s.id}" data-item="${it.id}" value="${it.qty}"></td>
+        ${prices?`<td><input class="num" type="number" step="0.01" data-k="item" data-f="price" data-sec="${s.id}" data-item="${it.id}" value="${it.price}"></td>
+        <td class="num">${f2(itemTotal(it))}</td>`:""}
+        <td><button class="row-del" data-delitem="${it.id}" data-sec="${s.id}">×</button></td>
+      </tr>`).join("") || `<tr><td colspan="${prices?7:5}" class="hint">لا بنود في هذا الباب.</td></tr>`}
+      </tbody>
+      <tfoot><tr><td colspan="${prices?4:3}">إجمالي الباب</td><td class="num">${prices?f2(st):""}</td><td></td></tr></tfoot>
+      </table>
+      <div style="margin-top:8px"><button data-additem="${s.id}">+ بند</button></div>
+    </div>`;
+  }).join("") || `<div class="card hint">لا أبواب بعد. اضغط «توليد من الحصر» أو «+ باب».</div>`;
+  const t = boqTotals();
+  $("boqSub").textContent = f2(t.sub); $("boqDisc").textContent = f2(t.discount);
+  $("boqNet").textContent = f2(t.afterDiscount); $("boqAdmin").textContent = f2(t.admin);
+  $("boqTax").textContent = f2(t.vat); $("boqGrand").textContent = f2(t.grand);
+  $("boqWords").textContent = t.grandP ? tafqeetP(t.grandP) : "";
+}
+function bindBoq(){
+  document.addEventListener("input", e=>{
+    const el = e.target;
+    if(el.dataset && el.dataset.secname){
+      const s = S.boq.find(x=>x.id===el.dataset.secname); if(!s) return; s.name = el.value; save(); return;
+    }
+    if(el.dataset && el.dataset.k==="item"){
+      const s = S.boq.find(x=>x.id===el.dataset.sec); if(!s) return;
+      const it = s.items.find(x=>x.id===el.dataset.item); if(!it) return;
+      const f = el.dataset.f;
+      it[f] = (el.type==="number") ? n(el.value) : el.value;
+      save(); renderBoq();
+    }
+  });
+  document.addEventListener("change", e=>{
+    const el = e.target;
+    if(el.dataset && el.dataset.k==="item" && el.tagName==="SELECT"){
+      const s = S.boq.find(x=>x.id===el.dataset.sec); if(!s) return;
+      const it = s.items.find(x=>x.id===el.dataset.item); if(!it) return;
+      it[el.dataset.f] = el.value; save(); renderBoq();
+    }
+  });
+  document.addEventListener("click", e=>{
+    const d = e.target.dataset || {};
+    if(d.delitem){
+      const s = S.boq.find(x=>x.id===d.sec); if(!s) return;
+      s.items = s.items.filter(x=>x.id!==d.delitem); save(); renderBoq();
+    }
+    if(d.delsec){ S.boq = S.boq.filter(x=>x.id!==d.delsec); save(); renderBoq(); }
+    if(d.additem){
+      const s = S.boq.find(x=>x.id===d.additem); if(!s) return;
+      s.items.push({id:uid(),desc:"",unit:"م3",qty:0,price:0}); save(); renderBoq();
+    }
+  });
+  $("btnAddSec").onclick = ()=>{ S.boq.push({id:uid(),name:"باب جديد",auto:false,items:[]}); save(); renderBoq(); };
+  $("btnGenBoq").onclick = generateBoq;
+}
+
+function generateBoq(){
+  const t = totals();
+  const keep = S.boq.filter(s=>!s.auto);
+  const groups = {};
+  S.elements.forEach(e=>{ const k = (TYPES[e.type]||TYPES.other).label + "|" + (e.grade||"C25"); groups[k] = (groups[k]||0) + elemVol(e); });
+  const conc = Object.keys(groups).map(k=>{
+    const [lab, grade] = k.split("|");
+    return {id:uid(), desc:`خرسانة مسلحة — ${lab} — رتبة ${grade}: توريد وصب ومعالجة حسب المواصفات`, unit:"م3", qty:+groups[k].toFixed(2), price:0};
+  });
+  const form = {};
+  S.elements.forEach(e=>{ const lab = (TYPES[e.type]||TYPES.other).label; form[lab]=(form[lab]||0)+elemForm(e); });
+  const formItems = Object.keys(form).map(lab=>({id:uid(), desc:`شدات خشبية — ${lab}: تركيب وفك وترميم`, unit:"م2", qty:+form[lab].toFixed(2), price:0}));
+  const ds = Object.keys(t.byDia).map(Number).sort((a,b)=>a-b);
+  const steelItems = ds.map(d=>({id:uid(), desc:`حديد تسليح مشرشر قطر ${d} مم — ES 262-2، وزن ${f3(WEIGHT(d))} كجم/م، توريد وتشغيل وربط`, unit:"طن", qty:+(t.byDia[d].kg/1000).toFixed(3), price:0}));
+  const auto = [];
+  if(conc.length) auto.push({id:uid(), name:"أعمال الخرسانة المسلحة", auto:true, items:conc});
+  if(formItems.length) auto.push({id:uid(), name:"أعمال الشدات الخشبية", auto:true, items:formItems});
+  if(steelItems.length) auto.push({id:uid(), name:"أعمال حديد التسليح", auto:true, items:steelItems});
+  S.boq = auto.concat(keep);
+  save(); renderBoq();
+}
+
+/* ---------- BBS ---------- */
+const SHAPES = {
+  straight:{label:"مستقيم"},
+  L:{label:"زاوية L"},
+  U:{label:"حرف U"},
+  stirrup:{label:"كانة مغلقة"},
+  crank:{label:"مكسور 45°"}
+};
+function bbsCfg(){
+  const g = id => { const el=$(id); return el ? n(el.value) : 0; };
+  const cov = $("b-cover") ? g("b-cover") : 25;
+  return {ded: g("b-ded") || 2, hook: g("b-hook") || 10, cover: isFinite(cov) ? cov : 25};
+}
+function shapeDims(b){ b.p = b.p || {}; return b.p; }
+function bbsCalc(b){
+  const c = bbsCfg(), d = n(b.dia), P = shapeDims(b), sh = b.shape || "straight";
+  const dedMM = c.ded * d, hookMM = c.hook * d;
+  let mm = 0, formula = "", count = n(b.count);
+  if(sh === "straight"){ mm = n(P.a) || n(b.len)*1000; formula = `L = A = ${f0(mm)} مم`; }
+  else if(sh === "L"){ mm = n(P.a) + n(P.b) - dedMM; formula = `L = ${f0(P.a)} + ${f0(P.b)} − ${f2(c.ded)}×${f0(d)} = ${f0(mm)} مم`; }
+  else if(sh === "U"){ mm = n(P.a) + n(P.b) + n(P.c) - 2*dedMM; formula = `L = ${f0(P.a)} + ${f0(P.b)} + ${f0(P.c)} − 2×${f2(c.ded)}×${f0(d)} = ${f0(mm)} مم`; }
+  else if(sh === "crank"){ mm = n(P.a) + n(P.b) + 0.414*n(P.h); formula = `L = ${f0(P.a)} + ${f0(P.b)} + 0.414×${f0(P.h)} = ${f0(mm)} مم`; }
+  else if(sh === "stirrup"){
+    const inner = (n(P.b) - 2*c.cover) + (n(P.h) - 2*c.cover);
+    mm = 2*inner + 2*hookMM;
+    const clear = Math.max(0, n(P.a) - 2*c.cover), sp = n(P.sp) || 200;
+    count = Math.ceil(clear / sp) + 1;
+    formula = `العدد = ⌈(${f0(P.a)} − 2×${f0(c.cover)}) ÷ ${f0(sp)}⌉ + 1 = ${count} ; L = 2×((${f0(P.b)}−2×${f0(c.cover)}) + (${f0(P.h)}−2×${f0(c.cover)})) + 2×${f2(c.hook)}×${f0(d)} = ${f0(mm)} مم`;
+  }
+  return {mm, m: mm/1000, count, formula};
+}
+function applyShape(b){
+  const r = bbsCalc(b);
+  b.len = +r.m.toFixed(3);
+  if((b.shape||"straight") === "stirrup") b.count = r.count;
+  return r;
+}
+function svgShape(sh){
+  const st = 'fill="none" stroke="#0f6b63" stroke-width="2.2" stroke-linecap="round"';
+  if(sh==="straight") return `<svg viewBox="0 0 60 40" width="58" height="32"><line x1="6" y1="20" x2="54" y2="20" ${st}/></svg>`;
+  if(sh==="L") return `<svg viewBox="0 0 60 40" width="58" height="32"><polyline points="8,8 8,32 52,32" ${st}/></svg>`;
+  if(sh==="U") return `<svg viewBox="0 0 60 40" width="58" height="32"><polyline points="8,6 8,32 52,32 52,6" ${st}/></svg>`;
+  if(sh==="stirrup") return `<svg viewBox="0 0 60 40" width="58" height="32"><rect x="10" y="7" width="40" height="26" ${st}/></svg>`;
+  return `<svg viewBox="0 0 60 40" width="58" height="32"><polyline points="6,30 20,30 30,12 40,30 54,30" ${st}/></svg>`;
+}
+function renderBBS(){
+  const tb = $("tbBbs"); if(!tb) return;
+  tb.innerHTML = S.bars.map(b=>{
+    const sh = b.shape || "straight", P = shapeDims(b), r = bbsCalc(b);
+    const fld = (k,ph)=>`<input type="number" step="10" style="width:74px;display:inline-block;margin:0 3px 3px 0" data-bbs="${b.id}" data-field="${k}" value="${n(P[k])||""}" placeholder="${ph}">`;
+    let dims = "";
+    if(sh==="straight") dims = fld("a","A");
+    else if(sh==="L") dims = fld("a","A")+fld("b","B");
+    else if(sh==="U") dims = fld("a","A")+fld("b","B")+fld("c","C");
+    else if(sh==="crank") dims = fld("a","A")+fld("b","B")+fld("h","H");
+    else dims = fld("b","b")+fld("h","h")+fld("sp","sp")+fld("a","طول العنصر");
+    return `<tr data-id="${b.id}">
+      <td><select data-bbs="${b.id}" data-field="shape">${Object.entries(SHAPES).map(([k,v])=>`<option value="${k}"${sh===k?" selected":""}>${v.label}</option>`).join("")}</select><div>${svgShape(sh)}</div></td>
+      <td>${dims}</td>
+      <td><select data-bbs="${b.id}" data-field="dia">${DIAS.map(d=>`<option value="${d}"${n(b.dia)===d?" selected":""}>${d}</option>`).join("")}</select></td>
+      <td class="num">${sh==="stirrup"?r.count:b.count}</td>
+      <td class="num">${f3(r.m)}</td>
+      <td class="hint" style="font-size:11px">${esc(r.formula)}</td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="6" class="hint">أضف بنود حديد من صفحة «حديد التسليح».</td></tr>`;
+  const byD = {};
+  S.bars.forEach(b=>{ const r = bbsCalc(b), d = n(b.dia); const cnt = (b.shape==="stirrup")?r.count:n(b.count);
+    byD[d] = byD[d] || {n:0,len:0,kg:0}; byD[d].n += cnt; byD[d].len += cnt*r.m; byD[d].kg += cnt*r.m*WEIGHT(d); });
+  $("tbBbsSum").innerHTML = Object.keys(byD).map(Number).sort((a,b)=>a-b).map(d=>`<tr><td>${d}</td><td class="num">${f0(byD[d].n)}</td><td class="num">${f2(byD[d].len)}</td><td class="num">${f2(byD[d].kg)}</td></tr>`).join("") || `<tr><td colspan="4" class="hint">—</td></tr>`;
+}
+function bindBBS(){
+  document.addEventListener("input", e=>{
+    const el = e.target, id = el.dataset && el.dataset.bbs; if(!id) return;
+    const b = S.bars.find(x=>x.id===id); if(!b) return;
+    const f = el.dataset.field; if(f === "shape") return;
+    if(f === "dia"){ b.dia = n(el.value); } else { shapeDims(b)[f] = n(el.value); }
+    applyShape(b); save(); renderBBS(); renderSteel(); renderCutting();
+  });
+  document.addEventListener("change", e=>{
+    const el = e.target, id = el.dataset && el.dataset.bbs; if(!id) return;
+    const b = S.bars.find(x=>x.id===id); if(!b) return;
+    if(el.dataset.field === "shape"){
+      b.shape = el.value; const P = shapeDims(b);
+      if(b.shape === "stirrup"){ P.b = P.b || 300; P.h = P.h || 600; P.sp = P.sp || 200; P.a = P.a || 5000; }
+      else if(b.shape === "straight"){ P.a = P.a || Math.round(n(b.len)*1000); }
+      else { P.a = P.a || 1000; P.b = P.b || 1000; P.c = P.c || 500; P.h = P.h || 300; }
+      applyShape(b); save(); renderBBS(); renderSteel(); renderCutting();
+    }
+    if(el.dataset.field === "dia"){ b.dia = n(el.value); applyShape(b); save(); renderBBS(); renderSteel(); renderCutting(); }
+  });
+  ["b-ded","b-hook","b-cover"].forEach(id=>{ const el=$(id); if(el) el.addEventListener("input", ()=>{ S.bars.forEach(applyShape); save(); renderBBS(); renderSteel(); renderCutting(); }); });
+}
+
+/* ---------- Sections ---------- */
+function renderSections(){
+  const famSel = $("sec-fam"); if(!famSel) return;
+  if(famSel.options.length <= 1){
+    Object.keys(SECTIONS).forEach(f=>{ const o=document.createElement("option"); o.value=f; o.textContent=`${f} — صفحة ${SECTIONS[f].book_page}`; famSel.appendChild(o); });
+  }
+  const q = ($("sec-q").value||"").trim().toLowerCase(), fam = famSel.value;
+  const rows = [];
+  Object.keys(SECTIONS).forEach(f=>{
+    if(fam && f!==fam) return;
+    SECTIONS[f].rows.forEach(r=>{
+      const label = `${f} ${r.design}`;
+      if(q && !(label.toLowerCase().includes(q) || String(r.design).includes(q))) return;
+      rows.push({f, r, label});
+    });
+  });
+  $("tbSec").innerHTML = rows.map(({f,r,label})=>`<tr>
+    <td><b>${esc(label)}</b></td><td class="num">${f2(r.w)}</td><td class="num">${f2(r.A)}</td>
+    <td class="num">${f0(r.h)}</td><td class="num">${f0(r.b)}</td><td class="num">${f2(r.s)}</td><td class="num">${f2(r.t)}</td>
+    <td class="num">${f0(r.Ix)}</td><td class="num">${f2(r.Sx)}</td><td class="num">${f2(r.rx)}</td>
+    <td class="num">${f0(r.Iy)}</td><td class="num">${f2(r.Sy)}</td><td class="num">${f2(r.ry)}</td>
+    <td><button data-sec="${f}|${r.design}">تفاصيل</button></td></tr>`).join("") || `<tr><td colspan="14" class="hint">لا نتائج.</td></tr>`;
+  $("secNote").textContent = `${rows.length} قطاع — المصدر: TABLES FOR STEEL CONSTRUCTIONS, Prof. Dr. Moustafa Korashy, 2001 — ${Object.keys(SECTIONS).map(f=>f+" ص"+SECTIONS[f].book_page).join(" · ")}`;
+}
+function secDetail(f, design){
+  const r = SECTIONS[f].rows.find(x=>x.design===design); if(!r) return;
+  const box = $("secDetail");
+  const fields = [["الوزن كجم/م","w"],["المساحة سم²","A"],["مساحة الساق سم²","Aweb"],["h مم","h"],["b مم","b"],
+    ["tw مم","s"],["tf مم","t"],["r1 مم","r1"],["c مم","c"],["h−2c مم","h2c"],["Ix سم⁴","Ix"],["Sx سم³","Sx"],
+    ["rx سم","rx"],["Iy سم⁴","Iy"],["Sy سم³","Sy"],["ry سم","ry"],["Um","Um"],["Ut","Ut"]];
+  const desc = `${f} ${design} — ${f2(r.w)} كجم/م — ${f2(r.A)} سم² — Ix=${f0(r.Ix)} سم⁴، Sx=${f2(r.Sx)} سم³`;
+  box.style.display = "block";
+  box.innerHTML = `<h2>${esc(f)} ${esc(design)}</h2>
+    <div class="grid">${fields.filter(x=>r[x[1]]!=null).map(([lab,k])=>`<label class="f">${lab}<input readonly value="${f2(r[k])}"></label>`).join("")}</div>
+    <div class="totbar"><button id="secCopy" class="primary">نسخ وصف البند</button>
+      <span class="hint">المصدر: Korashy 2001، صفحة ${SECTIONS[f].book_page} (PDF ص ${SECTIONS[f].pdf_page})</span></div>`;
+  $("secCopy").onclick = ()=>{
+    const txt = `${desc} — المصدر: TABLES FOR STEEL CONSTRUCTIONS, Korashy 2001, ص ${SECTIONS[f].book_page}`;
+    if(navigator.clipboard) navigator.clipboard.writeText(txt);
+    $("secCopy").textContent = "تم النسخ";
+    setTimeout(()=>{ $("secCopy").textContent = "نسخ وصف البند"; }, 1500);
+  };
+}
+function bindSections(){
+  const q=$("sec-q"), f=$("sec-fam");
+  if(q) q.addEventListener("input", renderSections);
+  if(f) f.addEventListener("change", renderSections);
+  document.addEventListener("click", e=>{
+    const d = e.target.dataset || {};
+    if(d.sec){ const parts = d.sec.split("|"); secDetail(parts[0], parts[1]); }
+  });
+}
+
+/* ---------- print ---------- */
+function dmy(v){
+  if(!v) return "";
+  const p = String(v).split("-");
+  return p.length===3 ? `${p[2]}/${p[1]}/${p[0]}` : v;
+}
+function buildPrint(){
+  const t = totals(), rows = cuttingRows(), bt = boqTotals();
+  const prices = String(S.settings.prices)!=="0";
+  const cents  = String(S.settings.cents)==="1";
+  const incl   = String(S.settings.incl)!=="0";
+  const m = S.meta;
+
+  const head = (title) => `<div class="phead">
+    <div class="ph-r">${esc(m.consultant||"")}</div>
+    <div class="ph-c"><b>Craft MUD</b><br>${title}</div>
+    <div class="ph-l">${esc(m.code||"")}<br>${esc(dmy(m.date))}</div>
+  </div>`;
+
+  const fields = [["اسم المشروع",m.project],["الجهة المالكة",m.client],["المقاول",m.contractor],
+    ["الاستشاري / المكتب",m.consultant],["رقم المستند",m.code],["التاريخ",dmy(m.date)],
+    ["أعدّه",m.by],["المراجعة",m.rev]].filter(r=>String(r[1]||"").trim());
+
+  const cover = `<div class="sheet">
+    <div class="p-cover">
+      <div class="brandline">Craft MUD</div>
+      <h1>مقايسة تقديرية</h1>
+      ${m.project?`<h2>${esc(m.project)}</h2>`:""}
+      <table>${fields.map(r=>`<tr><td style="width:38%">${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("")}</table>
+      ${m.notes?`<p class="small" style="margin-top:10mm">${esc(m.notes)}</p>`:""}
+      <div class="sign"><div>المقاول</div><div>الاستشاري</div><div>الجهة المالكة</div></div>
+    </div>
+  </div>`;
+
+  const grades = Object.keys(t.byGrade);
+  const summary = `<div class="sheet">
+    ${head("ملخص الكميات")}
+    <h3 class="ptitle">ملخص الكميات</h3>
+    <table class="grid2">
+      <thead><tr><th>البند</th><th>الوحدة</th><th>الكمية</th></tr></thead>
+      <tbody>
+        <tr><td>إجمالي الخرسانة</td><td>م3</td><td>${f2(t.vol)}</td></tr>
+        ${grades.map(g=>`<tr><td>خرسانة رتبة ${g}</td><td>م3</td><td>${f2(t.byGrade[g])}</td></tr>`).join("")}
+        <tr><td>إجمالي الشدات</td><td>م2</td><td>${f2(t.form)}</td></tr>
+        <tr><td>حديد التسليح الصافي</td><td>طن</td><td>${f3(t.kg/1000)}</td></tr>
+      </tbody>
+    </table>
+    <h3 class="ptitle">حديد التسليح والشراء</h3>
+    <table class="grid2">
+      <thead><tr><th>القطر مم</th><th>الطول الكلي م</th><th>الصافي كجم</th><th>أسياخ شراء ${f0(S.settings.stock)} م</th><th>وزن الشراء كجم</th><th>الهالك كجم</th></tr></thead>
+      <tbody>${rows.length?rows.map(r=>`<tr><td>${r.dia}</td><td>${f2(r.len)}</td><td>${f2(r.net)}</td><td>${r.bars}</td><td>${f2(r.gross)}</td><td>${f2(r.wasteKg)}</td></tr>`).join(""):`<tr><td colspan="6">—</td></tr>`}</tbody>
+      ${rows.length?`<tfoot><tr><td>الإجمالي</td><td>${f2(rows.reduce((a,r)=>a+r.len,0))}</td><td>${f2(t.kg)}</td><td>${f0(rows.reduce((a,r)=>a+r.bars,0))}</td><td>${f2(rows.reduce((a,r)=>a+r.gross,0))}</td><td>${f2(rows.reduce((a,r)=>a+r.wasteKg,0))}</td></tr></tfoot>`:""}
+    </table>
+    <p class="small">هالك القص ${f2(S.settings.waste)}% — طول سيخ الشراء ${f2(S.settings.stock)} م. الأرقام محسوبة من مدخلات المستخدم وتحتاج مراجعة هندسية قبل الاعتماد.</p>
+  </div>`;
+
+  const cols = prices
+    ? (cents
+        ? `<th style="width:4%">م</th><th>بيان الأعمال</th><th style="width:7%">الوحدة</th><th style="width:9%">الكمية</th><th colspan="2" style="width:14%">الفئة</th><th colspan="2" style="width:16%">الإجمالي</th>
+           <tr class="sub"><th></th><th></th><th></th><th></th><th>جنيه</th><th>قرش</th><th>جنيه</th><th>قرش</th></tr>`
+        : `<th style="width:5%">م</th><th>بيان الأعمال</th><th style="width:8%">الوحدة</th><th style="width:10%">الكمية</th><th style="width:15%">الفئة (ج.م)</th><th style="width:16%">الإجمالي (ج.م)</th>`)
+    : `<th style="width:6%">م</th><th>بيان الأعمال</th><th style="width:10%">الوحدة</th><th style="width:13%">الكمية</th>`;
+
+  const priceCells = (it) => {
+    if(!prices) return "";
+    const pP = toP(it.price), tP = pOf(it.qty, it.price);
+    if(cents){
+      const [pj,pq] = splitP(pP), [tj,tq] = splitP(tP);
+      return `<td>${pj}</td><td>${pq}</td><td>${tj}</td><td>${tq}</td>`;
+    }
+    return `<td>${f2(fromP(pP))}</td><td>${f2(fromP(tP))}</td>`;
+  };
+
+  const span = prices ? (cents?8:6) : 4;
+  const boqRows = S.boq.map((sec,si)=>{
+    const secTotalP = sec.items.reduce((a,it)=>a+pOf(it.qty,it.price),0);
+    return `<tr class="psec"><td colspan="${span}">الباب ${si+1}: ${esc(sec.name)}</td></tr>`
+      + (sec.items.length ? sec.items.map((it,ii)=>{
+          const desc = (unitPhrase(it.unit)?unitPhrase(it.unit)+" ":"") + (it.desc||"")
+            + (incl && it.desc ? " — شامل مما جميعه" : "");
+          return `<tr><td>${si+1}.${ii+1}</td><td class="desc">${esc(desc)}</td><td>${esc(it.unit)}</td><td>${f2(it.qty)}</td>${priceCells(it)}</tr>`;
+        }).join("") : `<tr><td></td><td colspan="${span-1}" class="small">لا بنود في هذا الباب.</td></tr>`)
+      + (prices ? (cents
+          ? `<tr class="ptot"><td colspan="4">إجمالي الباب ${si+1}</td><td colspan="2"></td><td>${splitP(secTotalP)[0]}</td><td>${splitP(secTotalP)[1]}</td></tr>`
+          : `<tr class="ptot"><td colspan="4">إجمالي الباب ${si+1}</td><td colspan="2">${f2(fromP(secTotalP))}</td></tr>`) : "");
+  }).join("");
+
+  const totRows = [
+    ["إجمالي الأعمال", bt.subP, false],
+    ...(bt.dPct ? [[`الخصم (${f2(bt.dPct)}%)`, -bt.discountP, false], ["الصافي بعد الخصم", bt.afterP, false]] : []),
+    ...(bt.aPct ? [[`المصاريف الإدارية / الإضافات (${f2(bt.aPct)}%)`, bt.adminP, false]] : []),
+    ...((bt.dPct||bt.aPct) ? [["الإجمالي", bt.baseP, true]] : []),
+    ...(bt.vPct ? [[`ضريبة القيمة المضافة (${f2(bt.vPct)}%)`, bt.vatP, false]] : []),
+    ["الإجمالي النهائي", bt.grandP, true]
+  ];
+  const totalsBlock = prices ? (
+    (cents
+      ? `<table class="ptotals"><thead><tr><th>البيان</th><th style="width:20%">جنيه</th><th style="width:14%">قرش</th></tr></thead><tbody>
+          ${totRows.map(([l,p,st])=>{ const [a,b]=splitP(p); return `<tr${st?' class="ptot"':''}><td>${l}</td><td>${a}</td><td>${b}</td></tr>`; }).join("")}
+        </tbody></table>`
+      : `<table class="ptotals"><tbody>
+          ${totRows.map(([l,p,st])=>`<tr${st?' class="ptot"':''}><td>${l}</td><td style="width:30%">${f2(fromP(p))}</td></tr>`).join("")}
+        </tbody></table>`)
+    + `<p class="words">${bt.grandP ? esc(tafqeetP(bt.grandP)) : "— لم تُدخل الفئات بعد —"}</p>`
+  ) : "";
+
+  const boqSheet = `<div class="sheet">
+    ${head("جدول الكميات والفئات")}
+    <h3 class="ptitle">${esc(m.project||"مقايسة")} — جدول الكميات والفئات</h3>
+    <table class="pboq">
+      <thead>${cols}</thead>
+      <tbody>${boqRows || `<tr><td colspan="${span}" class="small">لا بنود.</td></tr>`}</tbody>
+    </table>
+    <div class="pend">
+      ${totalsBlock}
+      <p class="small" style="margin-top:4mm">الكميات الواردة بهذا الجدول تقديرية، وتُحاسب الأعمال على الكميات المنفذة فعليًا بالقياس. الأسعار مدخلة يدويًا بواسطة المستخدم.</p>
+      <div class="sign"><div>المقاول</div><div>المهندس المشرف</div><div>الاستشاري</div><div>يعتمد</div></div>
+    </div>
+  </div>`;
+
+  const bbsRows = S.bars.map(b=>{ const r = bbsCalc(b), sh = b.shape||"straight";
+    const cnt = sh==="stirrup" ? r.count : n(b.count);
+    return {b, r, sh, cnt}; });
+  const PER = 9;
+  const bbsSheets = [];
+  for(let i=0;i<bbsRows.length;i+=PER){
+    const chunk = bbsRows.slice(i,i+PER);
+    bbsSheets.push(`<div class="sheet land">
+      ${head("جدول تفريد الحديد")}
+      <h3 class="ptitle">${esc(m.project||"مقايسة")} — جدول تفريد الحديد (BBS)</h3>
+      <table class="pbbs">
+        <thead><tr><th style="width:4%">م</th><th style="width:12%">المارك</th><th style="width:11%">العنصر</th>
+          <th style="width:5%">القطر</th><th style="width:7%">الشكل</th><th style="width:5%">العدد</th>
+          <th style="width:7%">طول القص م</th><th style="width:7%">الطول الكلي م</th><th style="width:6%">وزن/م</th>
+          <th style="width:7%">الوزن كجم</th><th>المعادلة</th></tr></thead>
+        <tbody>${chunk.map((x,k)=>`<tr>
+          <td>${i+k+1}</td><td>${esc(x.b.mark||"")}</td><td>${esc(x.b.elem||"")}</td>
+          <td>${f0(x.b.dia)}</td><td>${svgShape(x.sh)}</td><td>${x.cnt}</td>
+          <td>${f3(x.r.m)}</td><td>${f2(x.cnt*x.r.m)}</td><td>${f3(WEIGHT(n(x.b.dia)))}</td>
+          <td>${f2(x.cnt*x.r.m*WEIGHT(n(x.b.dia)))}</td><td class="small">${esc(x.r.formula)}</td></tr>`).join("")}</tbody>
+      </table>
+      <p class="small" style="margin-top:3mm">خصم الثنية ${f2(bbsCfg().ded)}×القطر، خطاف الكانة ${f2(bbsCfg().hook)}×القطر، الغطاء ${f0(bbsCfg().cover)} مم. المصدر: BS 8666 لمعادلات الأشكال (خصم الثنية = 0.5r + d لكل ثنية 90°، ويساوي 2d عند r = 2d)، والغطاء من ECP 203 (جدول 5-2).</p>
+    </div>`);
+  }
+  $("printArea").innerHTML = cover + summary + boqSheet + bbsSheets.join("");
+  const sheets = $("printArea").querySelectorAll(".sheet");
+  sheets.forEach((sh,i)=>{
+    const f = document.createElement("div");
+    f.className = "pfoot";
+    f.textContent = `صفحة ${i+1} من ${sheets.length}`;
+    sh.appendChild(f);
+  });
 }
 
 /* ---------- file save / open ---------- */
@@ -742,7 +1898,7 @@ function init(){
       {id:uid(),elem:"كمرات",mark:"B1 - كانات",dia:10,count:150,len:2.2}
     ];
   }
-  fillProject(); bindProject(); bindTables(); bindBoq();
+  fillProject(); bindProject(); bindTables(); bindBoq(); bindBBS(); bindSections();
   $("btnSave").onclick = saveFile;
   $("btnOpen").onclick = ()=> $("fileInput").click();
   $("fileInput").onchange = e=>{ if(e.target.files[0]) openFile(e.target.files[0]); };
@@ -755,7 +1911,7 @@ function init(){
     };
   });
   if(!S.boq.length) generateBoq();
-  renderAll();
+  renderAll(); renderBBS(); renderSections();
   const h = (location.hash||"").replace("#","");
   if(h){ const b = document.querySelector(`nav.tabs button[data-p="${h}"]`); if(b) b.click(); }
   if(location.search.indexOf("print")>=0) buildPrint();
